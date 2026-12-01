@@ -439,7 +439,10 @@ impl Editor {
 
     /// Scrolls the focused caret into the padded viewport when bounds are known.
     fn ensure_focused_caret_visible(&mut self, window: &Window, cx: &App) -> bool {
-        let Some(focused_block) = self.focused_edit_target(window, cx) else {
+        let Some(focused_block) = self.focused_edit_target(window, cx).or_else(|| {
+            self.find_target_entity_id(window, cx)
+                .and_then(|id| self.focusable_entity_by_id(id))
+        }) else {
             return false;
         };
         let Some(active_bounds) =
@@ -1854,6 +1857,7 @@ impl Render for Editor {
         // table cell maps to its containing table block's row.
         let focus_row = self
             .focused_edit_target_entity_id(window, cx)
+            .or_else(|| self.find_target_entity_id(window, cx))
             .and_then(|id| {
                 self.document.visible_index_for_entity_id(id).or_else(|| {
                     self.table_cell_binding(id).and_then(|binding| {
@@ -2152,6 +2156,7 @@ impl Render for Editor {
             .on_action(cx.listener(Self::on_quit_application))
             .on_action(cx.listener(Self::on_close_window))
             .on_action(cx.listener(Self::on_toggle_view_mode_action))
+            .on_action(cx.listener(Self::on_find_in_document))
             .on_action(cx.listener(Self::on_toggle_workspace_action))
             .on_action(cx.listener(Self::on_page_up))
             .on_action(cx.listener(Self::on_page_down))
@@ -2217,6 +2222,13 @@ impl Render for Editor {
         let base = base.child(main_content.child(content_area));
         let base = if let Some(status_bar) = self.render_status_bar(&theme, &strings, window, cx) {
             base.child(status_bar)
+        } else {
+            base
+        };
+        let base = if let Some(find_bar) =
+            self.render_find_bar(&theme, titlebar_height + menu_bar_height, cx)
+        {
+            base.child(find_bar)
         } else {
             base
         };

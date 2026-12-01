@@ -303,6 +303,8 @@ pub struct I18nStrings {
     pub preferences_shortcut_select_all: String,
     /// Command label for selecting the focused block.
     pub preferences_shortcut_select_block: String,
+    /// Command label for opening the find bar.
+    pub preferences_shortcut_find: String,
     /// Command label for copying the selection.
     pub preferences_shortcut_copy: String,
     /// Command label for cutting the selection.
@@ -712,6 +714,8 @@ struct I18nStringsDe {
     preferences_shortcut_select_all: Option<String>,
     /// Optional select-block command label.
     preferences_shortcut_select_block: Option<String>,
+    /// Optional find command label.
+    preferences_shortcut_find: Option<String>,
     /// Optional copy command label.
     preferences_shortcut_copy: Option<String>,
     /// Optional cut command label.
@@ -996,6 +1000,7 @@ const I18N_STRING_KEYS: &[&str] = &[
     "preferences_shortcut_select_end",
     "preferences_shortcut_select_all",
     "preferences_shortcut_select_block",
+    "preferences_shortcut_find",
     "preferences_shortcut_copy",
     "preferences_shortcut_cut",
     "preferences_shortcut_paste",
@@ -1461,6 +1466,9 @@ impl I18nStringsDe {
             preferences_shortcut_select_block: self
                 .preferences_shortcut_select_block
                 .unwrap_or(defaults.preferences_shortcut_select_block),
+            preferences_shortcut_find: self
+                .preferences_shortcut_find
+                .unwrap_or(defaults.preferences_shortcut_find),
             preferences_shortcut_copy: self
                 .preferences_shortcut_copy
                 .unwrap_or(defaults.preferences_shortcut_copy),
@@ -1787,6 +1795,7 @@ impl I18nStrings {
             preferences_shortcut_select_end: "选择到行尾".into(),
             preferences_shortcut_select_all: "全选".into(),
             preferences_shortcut_select_block: "选择当前段落".into(),
+            preferences_shortcut_find: "查找".into(),
             preferences_shortcut_copy: "复制".into(),
             preferences_shortcut_cut: "剪切".into(),
             preferences_shortcut_paste: "粘贴".into(),
@@ -2058,6 +2067,7 @@ impl I18nStrings {
             preferences_shortcut_select_end: "Select to Line End".into(),
             preferences_shortcut_select_all: "Select All".into(),
             preferences_shortcut_select_block: "Select Paragraph".into(),
+            preferences_shortcut_find: "Find".into(),
             preferences_shortcut_copy: "Copy".into(),
             preferences_shortcut_cut: "Cut".into(),
             preferences_shortcut_paste: "Paste".into(),

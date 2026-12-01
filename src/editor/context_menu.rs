@@ -278,6 +278,9 @@ impl Editor {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.close_find_bar(cx) {
+            return;
+        }
         self.dismiss_contextual_overlays(cx);
     }
 

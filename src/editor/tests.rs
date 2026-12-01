@@ -3603,3 +3603,58 @@ end";
         assert_eq!(editor.current_document_source(cx), "a");
     });
 }
+
+#[gpui::test]
+async fn ctrl_f_finds_steps_wraps_and_escape_keeps_selection(cx: &mut TestAppContext) {
+    init_editor_test_app(cx);
+    let (editor, cx) = cx.add_window_view(|_window, cx| {
+        Editor::from_markdown(cx, "alpha beta\n\n- gamma **Beta**".to_string(), None)
+    });
+    let current = |editor: &gpui::Entity<Editor>, cx: &mut gpui::VisualTestContext| {
+        editor.read_with(cx, |editor, cx| {
+            let visible = editor.document.flatten_visible_blocks();
+            visible
+                .iter()
+                .enumerate()
+                .find_map(|(index, visible)| {
+                    let block = visible.entity.read(cx);
+                    block.editor_selection_range.clone().map(|range| (index, range))
+                })
+        })
+    };
+    editor.update(cx, |editor, cx| {
+        let block = editor.document.visible_blocks()[0].entity.clone();
+        editor.focus_block(block.entity_id());
+        block.update(cx, |block, block_cx| block.move_to(0, block_cx));
+    });
+    redraw(cx);
+
+    cx.simulate_keystrokes("ctrl-f");
+    redraw(cx);
+    cx.simulate_input("BETA");
+    redraw(cx);
+    assert_eq!(current(&editor, cx), Some((0, 6..10)));
+
+    cx.simulate_keystrokes("enter");
+    redraw(cx);
+    assert_eq!(current(&editor, cx), Some((1, 6..10)), "match inside bold text");
+
+    cx.simulate_keystrokes("enter");
+    redraw(cx);
+    assert_eq!(current(&editor, cx), Some((0, 6..10)), "Enter wraps to the first match");
+
+    cx.simulate_keystrokes("shift-enter");
+    redraw(cx);
+    assert_eq!(current(&editor, cx), Some((1, 6..10)), "Shift+Enter wraps backward");
+
+    cx.simulate_keystrokes("escape");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert!(editor.find_bar.is_none());
+        let block = editor.document.flatten_visible_blocks()[1].entity.read(cx);
+        // Focus reveals the `**` markers, so check the selected text, not offsets.
+        assert_eq!(&block.display_text()[block.selected_range.clone()], "Beta");
+        assert!(block.editor_selection_range.is_none());
+        assert_eq!(editor.pending_focus, None, "focus applied to the matched block");
+    });
+}

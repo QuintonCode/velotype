@@ -41,6 +41,7 @@ actions!(
         SelectEnd,
         SelectAll,
         SelectBlock,
+        FindInDocument,
         Copy,
         Cut,
         Paste,
@@ -177,6 +178,8 @@ pub(crate) enum ShortcutCommand {
     SelectAll,
     /// Select the focused block's text.
     SelectBlock,
+    /// Open the find bar.
+    FindInDocument,
     /// Copy the current selection.
     Copy,
     /// Cut the current selection.
@@ -455,6 +458,13 @@ const SHORTCUT_DEFINITIONS: &[ShortcutDefinition] = &[
         category: ShortcutCategory::Edit,
         default_keys: &["cmd-l", "ctrl-l"],
         context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::FindInDocument,
+        id: "find_in_document",
+        category: ShortcutCategory::Edit,
+        default_keys: &["cmd-f", "ctrl-f"],
+        context: None,
     },
     ShortcutDefinition {
         command: ShortcutCommand::Copy,
@@ -803,6 +813,7 @@ fn key_binding_for(
         ShortcutCommand::SelectEnd => KeyBinding::new(key, SelectEnd, context),
         ShortcutCommand::SelectAll => KeyBinding::new(key, SelectAll, context),
         ShortcutCommand::SelectBlock => KeyBinding::new(key, SelectBlock, context),
+        ShortcutCommand::FindInDocument => KeyBinding::new(key, FindInDocument, context),
         ShortcutCommand::Copy => KeyBinding::new(key, Copy, context),
         ShortcutCommand::Cut => KeyBinding::new(key, Cut, context),
         ShortcutCommand::Paste => KeyBinding::new(key, Paste, context),
