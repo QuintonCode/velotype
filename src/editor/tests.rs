@@ -1,6 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui::{
     AnyWindowHandle, AppContext, ClickEvent, KeyDownEvent, Keystroke, TestAppContext,
@@ -2914,7 +2914,7 @@ async fn ctrl_a_selects_entire_source_document_in_source_mode(cx: &mut TestAppCo
 }
 
 #[gpui::test]
-async fn ctrl_a_selects_only_focused_block_text_in_rendered_mode(cx: &mut TestAppContext) {
+async fn ctrl_l_selects_only_focused_block_text_in_rendered_mode(cx: &mut TestAppContext) {
     init_editor_test_app(cx);
     let (editor, cx) = cx.add_window_view(|_window, cx| {
         Editor::from_markdown(cx, "alpha\n\nbeta".to_string(), None)
@@ -2929,7 +2929,7 @@ async fn ctrl_a_selects_only_focused_block_text_in_rendered_mode(cx: &mut TestAp
     });
     redraw(cx);
 
-    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_keystrokes("ctrl-l");
     redraw(cx);
 
     editor.read_with(cx, |editor, cx| {
@@ -2942,7 +2942,7 @@ async fn ctrl_a_selects_only_focused_block_text_in_rendered_mode(cx: &mut TestAp
 }
 
 #[gpui::test]
-async fn repeated_ctrl_a_selects_all_rendered_blocks(cx: &mut TestAppContext) {
+async fn ctrl_a_selects_all_rendered_blocks(cx: &mut TestAppContext) {
     init_editor_test_app(cx);
     let markdown =
         "alpha\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n```rust\nfn main() {}\n```\n\ngamma";
@@ -2964,15 +2964,6 @@ async fn repeated_ctrl_a_selects_all_rendered_blocks(cx: &mut TestAppContext) {
     redraw(cx);
 
     editor.read_with(cx, |editor, cx| {
-        let first = editor.document.visible_blocks()[0].entity.read(cx);
-        assert_eq!(first.selected_range, 0..first.visible_len());
-        assert!(editor.cross_block_selection.is_none());
-    });
-
-    cx.simulate_keystrokes("ctrl-a");
-    redraw(cx);
-
-    editor.read_with(cx, |editor, cx| {
         let visible = editor.document.visible_blocks();
         let first_id = visible[0].entity.entity_id();
         let last = visible.last().expect("visible blocks");
@@ -2980,7 +2971,7 @@ async fn repeated_ctrl_a_selects_all_rendered_blocks(cx: &mut TestAppContext) {
         let last_len = last.entity.read(cx).visible_len();
         let selection = editor
             .cross_block_selection
-            .expect("second Ctrl+A should select the rendered document");
+            .expect("Ctrl+A should select the rendered document");
         assert_eq!(selection.anchor.entity_id, first_id);
         assert_eq!(selection.anchor.offset, 0);
         assert_eq!(selection.focus.entity_id, last_id);
@@ -3001,7 +2992,7 @@ async fn repeated_ctrl_a_selects_all_rendered_blocks(cx: &mut TestAppContext) {
     editor.read_with(cx, |editor, cx| {
         assert_eq!(
             editor.cross_block_selection, selected_after_second,
-            "third Ctrl+A should keep the full rendered document selected"
+            "repeated Ctrl+A should keep the full rendered document selected"
         );
         for visible in editor.document.visible_blocks() {
             let block = visible.entity.read(cx);
@@ -3010,55 +3001,6 @@ async fn repeated_ctrl_a_selects_all_rendered_blocks(cx: &mut TestAppContext) {
                 assert_eq!(block.editor_selection_range, Some(0..len));
             }
         }
-    });
-}
-
-#[gpui::test]
-async fn rendered_ctrl_a_cycle_expires_before_second_press(cx: &mut TestAppContext) {
-    init_editor_test_app(cx);
-    let (editor, cx) = cx.add_window_view(|_window, cx| {
-        Editor::from_markdown(cx, "alpha\n\nbeta".to_string(), None)
-    });
-
-    editor.update(cx, |editor, cx| {
-        let block = editor.document.visible_blocks()[1].entity.clone();
-        editor.focus_block(block.entity_id());
-        block.update(cx, |block, block_cx| {
-            block.move_to(1, block_cx);
-        });
-    });
-    redraw(cx);
-
-    cx.simulate_keystrokes("ctrl-a");
-    redraw(cx);
-
-    editor.update(cx, |editor, cx| {
-        let block = editor.document.visible_blocks()[1].entity.clone();
-        block.update(cx, |block, _cx| {
-            block.selected_range = 1..1;
-        });
-        let cycle = editor
-            .rendered_select_all_cycle
-            .as_mut()
-            .expect("first Ctrl+A should arm the rendered select-all cycle");
-        cycle.last_pressed_at =
-            Instant::now() - (Editor::RENDERED_SELECT_ALL_CYCLE_WINDOW + Duration::from_millis(1));
-    });
-
-    cx.simulate_keystrokes("ctrl-a");
-    redraw(cx);
-
-    editor.read_with(cx, |editor, cx| {
-        let second = editor.document.visible_blocks()[1].entity.read(cx);
-        assert_eq!(second.selected_range, 0..second.visible_len());
-        assert!(editor.cross_block_selection.is_none());
-        assert_eq!(
-            editor
-                .rendered_select_all_cycle
-                .expect("cycle should be reset by expired second press")
-                .count,
-            1
-        );
     });
 }
 
@@ -3616,5 +3558,48 @@ async fn toggle_view_mode_preserves_callout_table_cell_position(cx: &mut TestApp
         assert_eq!(restored_cell.read(cx).display_text(), "beta");
         assert_eq!(restored_cell.read(cx).selected_range, 2..2);
         assert_eq!(editor.pending_focus, Some(restored_cell.entity_id()));
+    });
+}
+
+#[gpui::test]
+async fn select_all_twice_after_adjacent_lists_does_not_panic(cx: &mut TestAppContext) {
+    init_editor_test_app(cx);
+    // A blank line between two lists used to shift every later source mapping by one byte.
+    let markdown = "# Title
+
+- one
+- two
+  - nested
+
+1. first
+2. second
+
+> quote
+
+end";
+    let (editor, cx) = cx.add_window_view({
+        let markdown = markdown.to_string();
+        move |_window, cx| Editor::from_markdown(cx, markdown.clone(), None)
+    });
+    editor.update(cx, |editor, cx| {
+        let src = editor.current_document_source(cx);
+        for mapping in editor.build_source_target_mappings(cx) {
+            let text = mapping.entity.read(cx).record.title.visible_text();
+            let slice = src.get(mapping.full_source_range.clone()).expect("mapping in bounds");
+            assert!(slice.ends_with(text.as_str()), "{slice:?} should end with {text:?}");
+        }
+        let block = editor.document.visible_blocks()[0].entity.clone();
+        editor.focus_block(block.entity_id());
+        block.update(cx, |block, block_cx| block.move_to(1, block_cx));
+    });
+    redraw(cx);
+    cx.simulate_keystrokes("ctrl-a");
+    redraw(cx);
+    cx.simulate_keystrokes("ctrl-a");
+    redraw(cx);
+    cx.simulate_keystrokes("a");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert_eq!(editor.current_document_source(cx), "a");
     });
 }

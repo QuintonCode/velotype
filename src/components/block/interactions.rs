@@ -16,7 +16,7 @@ use crate::components::markdown::paste::should_split_plain_multiline_paste;
 use crate::components::{
     BlockDown, BlockUp, BoldSelection, CodeSelection, Copy, Cut, Delete, DeleteBack,
     DismissTransientUi, End, ExitCodeBlock, FocusNext, FocusPrev, Home, IndentBlock,
-    ItalicSelection, MoveLeft, MoveRight, Newline, OutdentBlock, Paste, SelectAll, SelectEnd,
+    ItalicSelection, MoveLeft, MoveRight, Newline, OutdentBlock, Paste, SelectAll, SelectBlock, SelectEnd,
     SelectHome, SelectLeft, SelectRight, UnderlineSelection, WordDeleteBack, WordDeleteForward,
     WordMoveLeft, WordMoveRight, WordSelectLeft, WordSelectRight,
 };
@@ -930,6 +930,20 @@ impl Block {
             self.select_all_text(cx);
         } else {
             cx.emit(BlockEvent::RequestRenderedSelectAll);
+        }
+    }
+
+    /// Selects this block's text; in source mode the whole source is one block.
+    pub(crate) fn on_select_block(
+        &mut self,
+        _: &SelectBlock,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.show_source_line_numbers() {
+            self.select_all_text(cx);
+        } else {
+            cx.emit(BlockEvent::RequestRenderedSelectBlock);
         }
     }
 

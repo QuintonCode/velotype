@@ -853,9 +853,10 @@ pub enum BlockEvent {
         /// Coalescing policy for the replacement.
         undo_kind: UndoCaptureKind,
     },
-    /// Ctrl/Cmd+A was pressed in rendered editing. The editor decides whether
-    /// this press selects the focused block or upgrades to all rendered blocks.
+    /// Ctrl/Cmd+A was pressed in rendered editing: select the whole document.
     RequestRenderedSelectAll,
+    /// Ctrl/Cmd+L was pressed in rendered editing: select the focused block.
+    RequestRenderedSelectBlock,
     /// Tab pressed in list context; increase the current block's nesting when
     /// the previous visible block can adopt it.
     RequestIndent,

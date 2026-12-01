@@ -40,6 +40,7 @@ actions!(
         SelectHome,
         SelectEnd,
         SelectAll,
+        SelectBlock,
         Copy,
         Cut,
         Paste,
@@ -172,8 +173,10 @@ pub(crate) enum ShortcutCommand {
     SelectHome,
     /// Extend the selection to the end of the line.
     SelectEnd,
-    /// Cycle through the editor's select-all scopes.
+    /// Select the whole document.
     SelectAll,
+    /// Select the focused block's text.
+    SelectBlock,
     /// Copy the current selection.
     Copy,
     /// Cut the current selection.
@@ -444,6 +447,13 @@ const SHORTCUT_DEFINITIONS: &[ShortcutDefinition] = &[
         id: SELECT_ALL_ID,
         category: ShortcutCategory::Edit,
         default_keys: &["cmd-a", "ctrl-a"],
+        context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::SelectBlock,
+        id: "select_block",
+        category: ShortcutCategory::Edit,
+        default_keys: &["cmd-l", "ctrl-l"],
         context: BLOCK_CONTEXT,
     },
     ShortcutDefinition {
@@ -792,6 +802,7 @@ fn key_binding_for(
         ShortcutCommand::SelectHome => KeyBinding::new(key, SelectHome, context),
         ShortcutCommand::SelectEnd => KeyBinding::new(key, SelectEnd, context),
         ShortcutCommand::SelectAll => KeyBinding::new(key, SelectAll, context),
+        ShortcutCommand::SelectBlock => KeyBinding::new(key, SelectBlock, context),
         ShortcutCommand::Copy => KeyBinding::new(key, Copy, context),
         ShortcutCommand::Cut => KeyBinding::new(key, Cut, context),
         ShortcutCommand::Paste => KeyBinding::new(key, Paste, context),

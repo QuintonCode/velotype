@@ -1955,6 +1955,7 @@ impl PreferencesWindow {
             ShortcutCommand::SelectHome => strings.preferences_shortcut_select_home.clone(),
             ShortcutCommand::SelectEnd => strings.preferences_shortcut_select_end.clone(),
             ShortcutCommand::SelectAll => strings.preferences_shortcut_select_all.clone(),
+            ShortcutCommand::SelectBlock => strings.preferences_shortcut_select_block.clone(),
             ShortcutCommand::Copy => strings.preferences_shortcut_copy.clone(),
             ShortcutCommand::Cut => strings.preferences_shortcut_cut.clone(),
             ShortcutCommand::Paste => strings.preferences_shortcut_paste.clone(),

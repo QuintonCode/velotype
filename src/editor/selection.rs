@@ -85,7 +85,6 @@ impl Editor {
             return;
         }
 
-        self.rendered_select_all_cycle = None;
         self.begin_cross_block_drag_at_point(event.position, cx);
         cx.propagate();
     }
@@ -215,7 +214,7 @@ impl Editor {
     }
 
     /// Selects only the focused block's visible text for the first Select All press.
-    fn select_focused_block_text_for_rendered_select_all(
+    pub(super) fn select_focused_block_text_for_rendered_select_all(
         &mut self,
         block: Entity<Block>,
         cx: &mut Context<Self>,
@@ -238,7 +237,7 @@ impl Editor {
     }
 
     /// Selects the full visible rendered document as an editor-wide range.
-    fn select_all_rendered_document(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn select_all_rendered_document(&mut self, cx: &mut Context<Self>) {
         if self.rendered_document_is_fully_selected(cx) {
             return;
         }
@@ -282,44 +281,6 @@ impl Editor {
         });
         self.sync_cross_block_selection_visuals(cx);
         cx.notify();
-    }
-
-    /// Cycles Select All from current block to full rendered document.
-    pub(super) fn on_rendered_select_all_press(
-        &mut self,
-        block: Entity<Block>,
-        cx: &mut Context<Self>,
-    ) {
-        if self.view_mode != ViewMode::Rendered {
-            self.rendered_select_all_cycle = None;
-            return;
-        }
-
-        let now = std::time::Instant::now();
-        let block_id = block.entity_id();
-        let count = match self.rendered_select_all_cycle {
-            Some(cycle)
-                if cycle.entity_id == block_id
-                    && now.duration_since(cycle.last_pressed_at)
-                        <= Self::RENDERED_SELECT_ALL_CYCLE_WINDOW =>
-            {
-                cycle.count.saturating_add(1)
-            }
-            _ => 1,
-        }
-        .min(3);
-
-        self.rendered_select_all_cycle = Some(super::RenderedSelectAllCycle {
-            entity_id: block_id,
-            count,
-            last_pressed_at: now,
-        });
-
-        if count == 1 {
-            self.select_focused_block_text_for_rendered_select_all(block, cx);
-        } else {
-            self.select_all_rendered_document(cx);
-        }
     }
 
     /// Captures an editor-wide selection as a directional source-byte range.

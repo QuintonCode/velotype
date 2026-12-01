@@ -163,7 +163,6 @@ pub struct Editor {
     /// Anchor held during a rendered cross-block pointer drag.
     cross_block_drag: Option<CrossBlockDrag>,
     /// Recent Select All presses for block-to-document selection upgrade.
-    rendered_select_all_cycle: Option<RenderedSelectAllCycle>,
     /// Open top-level menu in the in-window fallback menu bar.
     menu_bar_open: Option<usize>,
     /// Open child submenu inside the in-window fallback menu panel.
@@ -355,17 +354,6 @@ pub(super) struct CrossBlockDrag {
     pub(super) anchor: CrossBlockSelectionEndpoint,
 }
 
-/// Short-lived Ctrl/Cmd+A press counter for rendered-mode selection upgrade.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct RenderedSelectAllCycle {
-    /// Block that received the repeated command.
-    entity_id: EntityId,
-    /// Press count, capped at the document-selection step.
-    count: u8,
-    /// Time of the most recent Select All press.
-    last_pressed_at: Instant,
-}
-
 /// Mapping from one visible block's text range to canonical Markdown offsets.
 #[derive(Clone)]
 pub(super) struct SourceTargetMapping {
@@ -408,8 +396,6 @@ impl Editor {
     const HISTORY_LIMIT: usize = 200;
     /// Maximum gap between compatible typing edits that can share one undo entry.
     const HISTORY_COALESCE_WINDOW: Duration = Duration::from_millis(1_000);
-    /// Maximum gap between select-all presses in the rendered selection-upgrade cycle.
-    const RENDERED_SELECT_ALL_CYCLE_WINDOW: Duration = Duration::from_millis(750);
 
     /// Normalizes line endings and creates a rendered editor with subscribed block entities.
     /// Empty input receives a paragraph; tables, references, focus, and history are initialized.
@@ -472,7 +458,6 @@ impl Editor {
             table_axis_selection: None,
             cross_block_selection: None,
             cross_block_drag: None,
-            rendered_select_all_cycle: None,
             menu_bar_open: None,
             menu_submenu_open: None,
             menu_bar_hovered: false,

@@ -1908,6 +1908,7 @@ impl Block {
             .on_action(cx.listener(Self::on_select_home))
             .on_action(cx.listener(Self::on_select_end))
             .on_action(cx.listener(Self::on_select_all))
+            .on_action(cx.listener(Self::on_select_block))
             .on_action(cx.listener(Self::on_copy))
             .on_action(cx.listener(Self::on_cut))
             .on_action(cx.listener(Self::on_paste))
