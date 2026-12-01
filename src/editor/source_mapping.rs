@@ -719,12 +719,9 @@ impl Editor {
             }
 
             if wrote_non_empty_root {
+                // Must match collect_root_markdown_lines exactly, or every later offset drifts.
                 let separator_count = if previous_was_list_item && current_is_list_item {
-                    if pending_empty_roots == 0 {
-                        0
-                    } else {
-                        pending_empty_roots + 1
-                    }
+                    pending_empty_roots
                 } else {
                     pending_empty_roots + 1
                 };
