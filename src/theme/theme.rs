@@ -70,6 +70,8 @@ pub struct ThemeColors {
     pub text_default: Hsla,
     /// Bullet and number color for list items (defaults to `text_default`).
     pub list_marker: Hsla,
+    /// Background behind `==highlighted==` text.
+    pub highlight_bg: Hsla,
     /// Inline link text colour in rendered mode.
     pub text_link: Hsla,
     /// Placeholder text shown in empty focused blocks.
@@ -544,6 +546,8 @@ struct ThemeColorsDe {
     text_default: Hsla,
     /// Optional list bullet/number color.
     list_marker: Option<Hsla>,
+    /// Optional `==highlight==` background.
+    highlight_bg: Option<Hsla>,
     /// Optional rendered-link color.
     text_link: Option<Hsla>,
     /// Required empty-block placeholder color.
@@ -732,6 +736,7 @@ impl<'de> Deserialize<'de> for ThemeColors {
                 .unwrap_or_else(|| Hsla::from(rgba(0xfbbf2426))),
             text_default: raw.text_default,
             list_marker: raw.list_marker.unwrap_or(raw.text_default),
+            highlight_bg: raw.highlight_bg.unwrap_or_else(|| Hsla::from(rgba(0xfde68aff))),
             text_link: raw
                 .text_link
                 .unwrap_or_else(|| Hsla::from(rgba(0x60a5faff))),
@@ -1324,6 +1329,7 @@ impl Theme {
                 comment_bg: Hsla::from(rgba(0xfbbf2426)),
                 text_default: Hsla::from(rgba(0xf0efedff)),
                 list_marker: Hsla::from(rgba(0xf0efedff)),
+                highlight_bg: Hsla::from(rgba(0xa1620799)),
                 text_link: Hsla::from(rgba(0x60a5faff)),
                 text_placeholder: hsla(0., 0., 0.6, 1.0),
                 text_h1: Hsla::from(rgba(0xf0efedff)),
@@ -1572,6 +1578,7 @@ impl Theme {
                 comment_bg: Hsla::from(rgba(0xfef3c766)),
                 text_default: Hsla::from(rgba(0x1f2937ff)),
                 list_marker: Hsla::from(rgba(0x1f2937ff)),
+                highlight_bg: Hsla::from(rgba(0xfde68aff)),
                 text_link: Hsla::from(rgba(0x2563ebff)),
                 text_placeholder: Hsla::from(rgba(0x6b7280cc)),
                 text_h1: Hsla::from(rgba(0x111827ff)),

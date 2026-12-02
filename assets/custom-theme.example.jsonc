@@ -37,6 +37,8 @@
       "text_default": null,
       // Bullet and number color for list items. Empty inherits text_default.
       "list_marker": null,
+      // Background behind ==highlighted== text.
+      "highlight_bg": null,
       // Link text color in rendered Markdown and safe HTML content.
       "text_link": null,
       // Placeholder text color for empty focused blocks and inputs.

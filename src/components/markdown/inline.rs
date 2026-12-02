@@ -27,6 +27,8 @@ pub struct InlineStyle {
     pub underline: bool,
     /// Whether the text is struck through.
     pub strikethrough: bool,
+    /// Whether the text is highlighted (`==text==`).
+    pub highlight: bool,
     /// Whether the text is inline code.
     pub code: bool,
     /// Baseline, superscript, or subscript placement.
@@ -75,6 +77,14 @@ impl InlineStyle {
         }
     }
 
+    /// Return this style with highlight enabled.
+    pub fn with_highlight(self) -> Self {
+        Self {
+            highlight: true,
+            ..self
+        }
+    }
+
     /// Return this style with inline code enabled.
     pub fn with_code(self) -> Self {
         Self { code: true, ..self }
@@ -108,6 +118,7 @@ impl InlineStyle {
             Delimiter::ItalicMarkdown { .. } | Delimiter::ItalicHtml => self.with_italic(),
             Delimiter::Underline => self.with_underline(),
             Delimiter::StrikethroughMarkdown => self.with_strikethrough(),
+            Delimiter::HighlightMarkdown => self.with_highlight(),
             Delimiter::CodeMarkdown { .. } => self.with_code(),
             Delimiter::SuperscriptMarkdown | Delimiter::SuperscriptHtml => self.with_superscript(),
             Delimiter::SubscriptMarkdown | Delimiter::SubscriptHtml => self.with_subscript(),
@@ -1374,6 +1385,8 @@ enum Delimiter {
     },
     /// Markdown strikethrough marker `~~`.
     StrikethroughMarkdown,
+    /// Markdown highlight marker `==`.
+    HighlightMarkdown,
     /// Markdown superscript marker `^`.
     SuperscriptMarkdown,
     /// Markdown subscript marker `~`.
@@ -1402,6 +1415,7 @@ impl Delimiter {
             Self::BoldMarkdown { marker } => marker.to_string().repeat(2),
             Self::ItalicMarkdown { marker } => marker.to_string(),
             Self::StrikethroughMarkdown => "~~".into(),
+            Self::HighlightMarkdown => "==".into(),
             Self::SuperscriptMarkdown => "^".into(),
             Self::SubscriptMarkdown => "~".into(),
             Self::Underline => "<u>".into(),
@@ -1419,6 +1433,7 @@ impl Delimiter {
             Self::BoldMarkdown { marker } => marker.to_string().repeat(2),
             Self::ItalicMarkdown { marker } => marker.to_string(),
             Self::StrikethroughMarkdown => "~~".into(),
+            Self::HighlightMarkdown => "==".into(),
             Self::SuperscriptMarkdown => "^".into(),
             Self::SubscriptMarkdown => "~".into(),
             Self::Underline => "</u>".into(),
@@ -1443,7 +1458,7 @@ impl Delimiter {
         match self {
             Self::BoldMarkdown { .. } => 0,
             Self::Underline => 1,
-            Self::StrikethroughMarkdown => 2,
+            Self::StrikethroughMarkdown | Self::HighlightMarkdown => 2,
             Self::SuperscriptMarkdown | Self::SubscriptMarkdown => 3,
             Self::ItalicMarkdown { .. } => 4,
             Self::SuperscriptHtml | Self::SubscriptHtml => 5,
@@ -1473,6 +1488,8 @@ pub(crate) enum StyleFlag {
     Underline,
     /// Strikethrough text.
     Strikethrough,
+    /// Highlighted text.
+    Highlight,
     /// Inline code text.
     Code,
     /// Superscript text.
@@ -1550,6 +1567,9 @@ impl NormalizeBuilder {
         }
         if extra_style.strikethrough {
             style.strikethrough = true;
+        }
+        if extra_style.highlight {
+            style.highlight = true;
         }
         if extra_style.code {
             style.code = true;
@@ -1671,6 +1691,9 @@ fn parse_until(
                 }
                 Delimiter::SubscriptMarkdown => {
                     is_single_tilde_delimiter(tokens, index) && can_close_emphasis(tokens, index)
+                }
+                Delimiter::HighlightMarkdown => {
+                    is_highlight_marker(tokens, index) && can_close_emphasis(tokens, index)
                 }
                 _ => {
                     matches_sequence(tokens, index, &end_delim.close())
@@ -2206,6 +2229,7 @@ fn inline_html_semantic_style(name: &str, style: InlineStyle) -> InlineStyle {
         "em" | "i" => style.with_italic(),
         "u" | "ins" => style.with_underline(),
         "del" => style.with_strikethrough(),
+        "mark" => style.with_highlight(),
         "code" | "kbd" => style.with_code(),
         "sup" => style.with_superscript(),
         "sub" => style.with_subscript(),
@@ -2613,6 +2637,9 @@ fn apply_extra_style_to_fragments(
         if extra_style.strikethrough {
             fragment.style.strikethrough = true;
         }
+        if extra_style.highlight {
+            fragment.style.highlight = true;
+        }
         if extra_style.code {
             fragment.style.code = true;
         }
@@ -2633,6 +2660,8 @@ fn match_open_delimiter(tokens: &[CharToken], index: usize) -> Option<Delimiter>
         Some(Delimiter::Underline)
     } else if matches_sequence(tokens, index, "~~") {
         Some(Delimiter::StrikethroughMarkdown)
+    } else if is_highlight_marker(tokens, index) && can_open_emphasis(tokens, index, 2) {
+        Some(Delimiter::HighlightMarkdown)
     } else if matches_sequence(tokens, index, "^") && can_open_script(tokens, index, '^') {
         Some(Delimiter::SuperscriptMarkdown)
     } else if is_single_tilde_delimiter(tokens, index) && can_open_script(tokens, index, '~') {
@@ -2723,7 +2752,12 @@ fn has_closing_delimiter(tokens: &[CharToken], index: usize, delimiter: Delimite
             continue;
         }
 
-        if matches_sequence(tokens, cursor, &close_str) {
+        let is_close = if delimiter == Delimiter::HighlightMarkdown {
+            is_highlight_marker(tokens, cursor) && can_close_emphasis(tokens, cursor)
+        } else {
+            matches_sequence(tokens, cursor, &close_str)
+        };
+        if is_close {
             // Emphasis spans must enclose at least one character; a close
             // sitting immediately after the open (e.g. `**` or `*` `*`) is an
             // empty span and is treated as literal text instead.
@@ -2749,6 +2783,7 @@ fn emphasis_requires_body(delimiter: Delimiter) -> bool {
         Delimiter::BoldMarkdown { .. }
             | Delimiter::ItalicMarkdown { .. }
             | Delimiter::StrikethroughMarkdown
+            | Delimiter::HighlightMarkdown
             | Delimiter::BoldHtml
             | Delimiter::ItalicHtml
             | Delimiter::Underline
@@ -2830,6 +2865,7 @@ fn escaped_sequence_token_len(tokens: &[CharToken], index: usize) -> Option<usiz
         || matches_sequence(tokens, next_index, "*")
         || matches_sequence(tokens, next_index, "_")
         || matches_sequence(tokens, next_index, "~")
+        || matches_sequence(tokens, next_index, "=")
         || matches_sequence(tokens, next_index, "[")
         || matches_sequence(tokens, next_index, "]")
         || matches_sequence(tokens, next_index, "`")
@@ -2958,6 +2994,23 @@ fn escape_literal_text_with_offset_map(text: &str) -> InlineMarkdownOffsetMap {
         if text[index..].starts_with('~') {
             let start = escaped.len();
             escaped.push_str("\\~");
+            markdown_to_visible.resize(escaped.len() + 1, index);
+            for local in 0..=escaped.len() - start {
+                markdown_to_visible[start + local] = index;
+            }
+            index += 1;
+            continue;
+        }
+
+        // Only an exact `==` (see is_highlight_marker) can open a highlight.
+        if text[index..].starts_with("==")
+            && !text[..index].ends_with('=')
+            && !text[index + 2..].starts_with('=')
+            && (text[..index].chars().next_back().is_some_and(|ch| !ch.is_whitespace())
+                || text[index + 2..].chars().next().is_some_and(|ch| !ch.is_whitespace()))
+        {
+            let start = escaped.len();
+            escaped.push_str("\\=");
             markdown_to_visible.resize(escaped.len() + 1, index);
             for local in 0..=escaped.len() - start {
                 markdown_to_visible[start + local] = index;
@@ -3150,6 +3203,9 @@ fn stack_variants(
     if style.strikethrough {
         markdown_stack.push(Delimiter::StrikethroughMarkdown);
     }
+    if style.highlight {
+        markdown_stack.push(Delimiter::HighlightMarkdown);
+    }
     match style.script {
         InlineScript::Normal => {}
         InlineScript::Superscript
@@ -3188,6 +3244,9 @@ fn stack_variants(
     }
     if style.strikethrough {
         html_stack.push(Delimiter::StrikethroughMarkdown);
+    }
+    if style.highlight {
+        html_stack.push(Delimiter::HighlightMarkdown);
     }
     match style.script {
         InlineScript::Normal => {}
@@ -3241,6 +3300,7 @@ fn styles_match_ignoring_script(left: InlineStyle, right: InlineStyle) -> bool {
         && left.italic == right.italic
         && left.underline == right.underline
         && left.strikethrough == right.strikethrough
+        && left.highlight == right.highlight
         && left.code == right.code
 }
 
@@ -3355,6 +3415,7 @@ fn style_flag_enabled(style: InlineStyle, flag: StyleFlag) -> bool {
         StyleFlag::Italic => style.italic,
         StyleFlag::Underline => style.underline,
         StyleFlag::Strikethrough => style.strikethrough,
+        StyleFlag::Highlight => style.highlight,
         StyleFlag::Code => style.code,
         StyleFlag::Superscript => style.script == InlineScript::Superscript,
         StyleFlag::Subscript => style.script == InlineScript::Subscript,
@@ -3368,6 +3429,7 @@ fn set_style_flag(mut style: InlineStyle, flag: StyleFlag, enabled: bool) -> Inl
         StyleFlag::Italic => style.italic = enabled,
         StyleFlag::Underline => style.underline = enabled,
         StyleFlag::Strikethrough => style.strikethrough = enabled,
+        StyleFlag::Highlight => style.highlight = enabled,
         StyleFlag::Code => style.code = enabled,
         StyleFlag::Superscript => {
             style.script = if enabled {
@@ -3389,6 +3451,13 @@ fn set_style_flag(mut style: InlineStyle, flag: StyleFlag, enabled: bool) -> Inl
         }
     }
     style
+}
+
+/// Whether `index` starts exactly `==`, not part of a longer `=` run (setext underlines).
+fn is_highlight_marker(tokens: &[CharToken], index: usize) -> bool {
+    matches_sequence(tokens, index, "==")
+        && (index == 0 || tokens[index - 1].ch != '=')
+        && tokens.get(index + 2).is_none_or(|token| token.ch != '=')
 }
 
 /// Whether emphasis has a non-whitespace token after its opener.
@@ -3637,6 +3706,7 @@ mod tests {
                 italic: true,
                 underline: true,
                 strikethrough: false,
+                highlight: false,
                 code: false,
                 script: InlineScript::Normal,
             }
@@ -3678,6 +3748,35 @@ mod tests {
         assert_eq!(tree.visible_text(), "text");
         assert!(cache.style_at(0).strikethrough);
         assert_eq!(tree.serialize_markdown(), "~~text~~");
+    }
+
+    #[test]
+    fn parses_and_serializes_highlight() {
+        let tree = InlineTextTree::from_markdown("a ==**stipulation**== b");
+        let cache = tree.render_cache();
+
+        assert_eq!(tree.visible_text(), "a stipulation b");
+        assert!(cache.style_at(2).highlight);
+        assert!(cache.style_at(2).bold);
+        assert!(!cache.style_at(0).highlight);
+        let reparsed = InlineTextTree::from_markdown(&tree.serialize_markdown());
+        assert_eq!(reparsed.visible_text(), "a stipulation b");
+        assert!(reparsed.render_cache().style_at(2).highlight);
+        assert!(reparsed.render_cache().style_at(2).bold);
+    }
+
+    #[test]
+    fn literal_double_equals_round_trips_without_highlight() {
+        for source in ["a == b", "x = 1", "a == b == c", "x==1 and y==2", "====="] {
+            let tree = InlineTextTree::from_markdown(source);
+            let reparsed = InlineTextTree::from_markdown(&tree.serialize_markdown());
+            assert_eq!(reparsed.visible_text(), tree.visible_text(), "{source}");
+        }
+        assert_eq!(InlineTextTree::from_markdown("x = 1").serialize_markdown(), "x = 1");
+        assert_eq!(InlineTextTree::from_markdown("a == b").serialize_markdown(), "a == b");
+        let tree = InlineTextTree::from_markdown("a \\== b");
+        assert_eq!(tree.visible_text(), "a == b");
+        assert!(!tree.render_cache().style_at(2).highlight);
     }
 
     #[test]
