@@ -69,7 +69,6 @@ fn build_text_runs(
     underline_thickness: Pixels,
     link_color: Hsla,
     code_bg: Hsla,
-    highlight_bg: Hsla,
     show_inline_code_backgrounds: bool,
     code_font: &Font,
 ) -> Vec<TextRun> {
@@ -149,8 +148,6 @@ fn build_text_runs(
 
         let mut background_color = if show_inline_code_backgrounds && inline_style.code {
             Some(code_bg)
-        } else if show_inline_code_backgrounds && inline_style.highlight {
-            Some(highlight_bg)
         } else {
             base_run.background_color
         };
@@ -1009,7 +1006,6 @@ impl Element for BlockTextElement {
                     px(theme.dimensions.underline_thickness),
                     theme.colors.text_link,
                     theme.colors.code_bg,
-                    theme.colors.highlight_bg,
                     show_inline_code_backgrounds,
                     &crate::fonts::FontSettings::code_font(cx),
                 )
@@ -1200,7 +1196,15 @@ impl Element for BlockTextElement {
             let pad_y = px(theme.dimensions.code_bg_pad_y);
             let radius = px(theme.dimensions.code_bg_radius);
             for span in input.inline_spans() {
-                if !span.style.code || span.range.is_empty() {
+                // Highlights reuse the code-span quad, minus the horizontal padding.
+                let (color, pad_x) = if span.style.code {
+                    (code_color, pad_x)
+                } else if span.style.highlight {
+                    (theme.colors.highlight_bg, px(0.0))
+                } else {
+                    continue;
+                };
+                if span.range.is_empty() {
                     continue;
                 }
                 for segment in range_segment_bounds(
@@ -1216,7 +1220,7 @@ impl Element for BlockTextElement {
                         point(segment.right() + pad_x, segment.bottom() + pad_y),
                     );
                     code_quads.push({
-                        let mut q = fill(quad_bounds, code_color);
+                        let mut q = fill(quad_bounds, color);
                         q.corner_radii = Corners::all(radius);
                         q
                     });
@@ -1616,7 +1620,6 @@ mod tests {
                 px(1.0),
                 Hsla::from(rgba(0x0066ccff)),
                 Hsla::from(rgba(0x111111ff)),
-                Hsla::from(rgba(0xfde68aff)),
                 true,
                 &base_run.font,
             );
