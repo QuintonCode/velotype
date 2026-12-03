@@ -3658,3 +3658,39 @@ async fn ctrl_f_finds_steps_wraps_and_escape_keeps_selection(cx: &mut TestAppCon
         assert_eq!(editor.pending_focus, None, "focus applied to the matched block");
     });
 }
+
+#[gpui::test]
+async fn enter_at_start_of_list_item_keeps_sublist_with_its_text(cx: &mut TestAppContext) {
+    init_editor_test_app(cx);
+    let markdown = "1. One\n   1. Sub\n      1. Deep\n2. Two";
+    let (editor, cx) = cx.add_window_view({
+        let markdown = markdown.to_string();
+        move |_window, cx| Editor::from_markdown(cx, markdown.to_string(), None)
+    });
+    editor.update(cx, |editor, cx| {
+        let block = editor.document.visible_blocks()[0].entity.clone();
+        editor.focus_block(block.entity_id());
+        block.update(cx, |block, block_cx| block.move_to(0, block_cx));
+    });
+    redraw(cx);
+
+    cx.simulate_keystrokes("enter");
+    redraw(cx);
+
+    editor.read_with(cx, |editor, cx| {
+        let roots = editor.document.root_blocks();
+        let titles: Vec<String> = roots
+            .iter()
+            .map(|root| root.read(cx).display_text().to_string())
+            .collect();
+        assert_eq!(titles, vec!["", "One", "Two"]);
+        assert!(roots[0].read(cx).children.is_empty(), "new empty item has no sub-list");
+        let one = roots[1].read(cx);
+        assert_eq!(one.list_ordinal, Some(2));
+        assert_eq!(one.children.len(), 1, "sub-list moved down with its item");
+        let sub = one.children[0].read(cx);
+        assert_eq!(sub.display_text(), "Sub");
+        assert_eq!(sub.children[0].read(cx).display_text(), "Deep");
+        assert_eq!(roots[2].read(cx).list_ordinal, Some(3));
+    });
+}

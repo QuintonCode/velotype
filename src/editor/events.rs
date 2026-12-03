@@ -1937,6 +1937,12 @@ impl Editor {
                 if self.view_mode == super::ViewMode::Source {
                     new_block.update(cx, |block, _cx| block.set_source_document_mode());
                 }
+                // Text after the caret sits directly above the sub-list, so the
+                // sub-list moves down with it; Enter at the end keeps it in place.
+                if current_kind.is_list_item() && !trailing.visible_text().is_empty() {
+                    let children = super::tree::DocumentTree::take_children(&block, cx);
+                    new_block.update(cx, |new_block, _cx| new_block.children = children);
+                }
                 self.document.insert_blocks_at(
                     location.parent,
                     location.index + 1,
