@@ -39,6 +39,10 @@
       "list_marker": null,
       // Background behind ==highlighted== text.
       "highlight_bg": null,
+      // Band behind H2-H6 headings. Empty means no band.
+      "heading_band_bg": null,
+      // Left bar on H2-H6 headings (needs heading_band_bar_width). Empty inherits text_default.
+      "heading_band_bar": null,
       // Link text color in rendered Markdown and safe HTML content.
       "text_link": null,
       // Placeholder text color for empty focused blocks and inputs.
@@ -225,6 +229,8 @@
       "nested_block_indent": null,
       // Extra left indent for whole lists, top level included. 0 matches upstream.
       "list_root_indent": null,
+      // Width of the left bar on H2-H6 headings. 0 = no bar.
+      "heading_band_bar_width": null,
       // Gap between a list marker and its text.
       "list_marker_gap": null,
       // Minimum width of the bullet list marker column.

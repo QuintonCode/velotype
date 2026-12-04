@@ -72,6 +72,10 @@ pub struct ThemeColors {
     pub list_marker: Hsla,
     /// Background behind `==highlighted==` text.
     pub highlight_bg: Hsla,
+    /// Band behind H2–H6 headings (transparent = no band).
+    pub heading_band_bg: Hsla,
+    /// Left bar on H2–H6 headings; drawn when `heading_band_bar_width` > 0.
+    pub heading_band_bar: Hsla,
     /// Inline link text colour in rendered mode.
     pub text_link: Hsla,
     /// Placeholder text shown in empty focused blocks.
@@ -259,6 +263,8 @@ pub struct ThemeDimensions {
     pub nested_block_indent: f32,
     /// Extra left indent for whole lists, top level included (0 = upstream look).
     pub list_root_indent: f32,
+    /// Width of the left bar on H2–H6 headings (0 = none).
+    pub heading_band_bar_width: f32,
     /// Gap between list marker and its text content.
     pub list_marker_gap: f32,
     /// Minimum width of the bullet list marker column.
@@ -548,6 +554,10 @@ struct ThemeColorsDe {
     list_marker: Option<Hsla>,
     /// Optional `==highlight==` background.
     highlight_bg: Option<Hsla>,
+    /// Optional H2–H6 band background.
+    heading_band_bg: Option<Hsla>,
+    /// Optional H2–H6 left bar color.
+    heading_band_bar: Option<Hsla>,
     /// Optional rendered-link color.
     text_link: Option<Hsla>,
     /// Required empty-block placeholder color.
@@ -737,6 +747,8 @@ impl<'de> Deserialize<'de> for ThemeColors {
             text_default: raw.text_default,
             list_marker: raw.list_marker.unwrap_or(raw.text_default),
             highlight_bg: raw.highlight_bg.unwrap_or_else(|| Hsla::from(rgba(0xfde68aff))),
+            heading_band_bg: raw.heading_band_bg.unwrap_or_else(|| Hsla::from(rgba(0x00000000))),
+            heading_band_bar: raw.heading_band_bar.unwrap_or(raw.text_default),
             text_link: raw
                 .text_link
                 .unwrap_or_else(|| Hsla::from(rgba(0x60a5faff))),
@@ -950,6 +962,8 @@ struct ThemeDimensionsDe {
     nested_block_indent: f32,
     /// Optional extra indent for whole lists.
     list_root_indent: Option<f32>,
+    /// Optional H2–H6 left bar width.
+    heading_band_bar_width: Option<f32>,
     /// Required gap after a list marker.
     list_marker_gap: f32,
     /// Required bullet marker column width.
@@ -1183,6 +1197,7 @@ impl<'de> Deserialize<'de> for ThemeDimensions {
             block_padding_x: raw.block_padding_x,
             nested_block_indent: raw.nested_block_indent,
             list_root_indent: raw.list_root_indent.unwrap_or(0.0),
+            heading_band_bar_width: raw.heading_band_bar_width.unwrap_or(0.0),
             list_marker_gap: raw.list_marker_gap,
             list_marker_width: raw.list_marker_width,
             ordered_list_marker_width: raw.ordered_list_marker_width,
@@ -1330,6 +1345,8 @@ impl Theme {
                 text_default: Hsla::from(rgba(0xf0efedff)),
                 list_marker: Hsla::from(rgba(0xf0efedff)),
                 highlight_bg: Hsla::from(rgba(0xa1620799)),
+                heading_band_bg: Hsla::from(rgba(0x00000000)),
+                heading_band_bar: Hsla::from(rgba(0xf0efedff)),
                 text_link: Hsla::from(rgba(0x60a5faff)),
                 text_placeholder: hsla(0., 0., 0.6, 1.0),
                 text_h1: Hsla::from(rgba(0xf0efedff)),
@@ -1426,6 +1443,7 @@ impl Theme {
                 block_padding_x: 12.0,
                 nested_block_indent: 20.0,
                 list_root_indent: 0.0,
+                heading_band_bar_width: 0.0,
                 list_marker_gap: 8.0,
                 list_marker_width: 12.0,
                 ordered_list_marker_width: 20.0,
@@ -1579,6 +1597,8 @@ impl Theme {
                 text_default: Hsla::from(rgba(0x1f2937ff)),
                 list_marker: Hsla::from(rgba(0x1f2937ff)),
                 highlight_bg: Hsla::from(rgba(0xfde68aff)),
+                heading_band_bg: Hsla::from(rgba(0x00000000)),
+                heading_band_bar: Hsla::from(rgba(0x1f2937ff)),
                 text_link: Hsla::from(rgba(0x2563ebff)),
                 text_placeholder: Hsla::from(rgba(0x6b7280cc)),
                 text_h1: Hsla::from(rgba(0x111827ff)),

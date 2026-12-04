@@ -3664,6 +3664,21 @@ async fn ctrl_f_finds_steps_wraps_and_escape_keeps_selection(cx: &mut TestAppCon
     cx.simulate_keystrokes("ctrl-f");
     redraw(cx);
     editor.read_with(cx, |editor, _cx| assert!(editor.find_bar.is_none(), "Ctrl+F closes"));
+    // Ctrl+A then typing replaces the query; Ctrl+C copies it.
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("gamma");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("alpha");
+    cx.simulate_keystrokes("ctrl-a ctrl-c");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        let bar = editor.find_bar.as_ref().expect("find bar open");
+        assert_eq!(bar.input.read(cx).value(), "alpha");
+    });
+    assert_eq!(
+        cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
+        Some("alpha")
+    );
 }
 
 #[gpui::test]

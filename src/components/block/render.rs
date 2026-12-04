@@ -20,7 +20,7 @@ use crate::components::{
 };
 use crate::fonts::FontSettings;
 use crate::i18n::{I18nManager, I18nStrings};
-use crate::theme::{Theme, ThemeDimensions, ThemeManager};
+use crate::theme::{Theme, ThemeColors, ThemeDimensions, ThemeManager};
 
 /// Bullet glyph for top-level list items.
 const BULLET_FILLED: &str = "\u{2022}";
@@ -220,6 +220,18 @@ fn container_image_width_budget(block: &Block, viewport_width: f32, d: &ThemeDim
 }
 
 /// Left inset from list nesting, plus the theme's whole-list indent for any block in a list.
+/// H2–H6 band and left bar; a no-op unless the theme sets them.
+fn heading_band<E: Styled>(el: E, c: &ThemeColors, d: &ThemeDimensions) -> E {
+    let el = el.bg(c.heading_band_bg);
+    if d.heading_band_bar_width > 0.0 {
+        el.border_l(px(d.heading_band_bar_width))
+            .border_color(c.heading_band_bar)
+            .pl(px(d.heading_band_bar_width + 6.0))
+    } else {
+        el
+    }
+}
+
 fn list_inset(block: &Block, d: &ThemeDimensions) -> f32 {
     let root = if block.kind().is_list_item() || block.render_depth > 0 {
         d.list_root_indent
@@ -2208,14 +2220,19 @@ impl Render for Block {
                     cx,
                 ))
                 .into_any_element(),
-            BlockKind::Heading { level: 2 } => focused_base
+            BlockKind::Heading { level: 2 } => heading_band(focused_base, c, d)
                 .text_size(px(t.h2_size))
                 .font_weight(t.h2_weight.to_font_weight())
                 .text_color(c.text_h2)
                 .pb(px(d.h1_padding_bottom))
                 .mb(px(d.h1_margin_bottom))
                 .border_b(px(d.h1_border_width))
-                .border_color(c.border_h2)
+                // Keep the band's left bar colour; one border colour covers all sides.
+                .border_color(if d.heading_band_bar_width > 0.0 {
+                    c.heading_band_bar
+                } else {
+                    c.border_h2
+                })
                 .child(self.render_text_or_mixed_inline_visuals(
                     &theme,
                     focused,
@@ -2228,7 +2245,7 @@ impl Render for Block {
                     cx,
                 ))
                 .into_any_element(),
-            BlockKind::Heading { level: 3 } => focused_base
+            BlockKind::Heading { level: 3 } => heading_band(focused_base, c, d)
                 .text_size(px(t.h3_size))
                 .font_weight(t.h3_weight.to_font_weight())
                 .text_color(c.text_h3)
@@ -2244,7 +2261,7 @@ impl Render for Block {
                     cx,
                 ))
                 .into_any_element(),
-            BlockKind::Heading { level: 4 } => focused_base
+            BlockKind::Heading { level: 4 } => heading_band(focused_base, c, d)
                 .text_size(px(t.h4_size))
                 .font_weight(t.h4_weight.to_font_weight())
                 .text_color(c.text_h4)
@@ -2260,7 +2277,7 @@ impl Render for Block {
                     cx,
                 ))
                 .into_any_element(),
-            BlockKind::Heading { level: 5 } => focused_base
+            BlockKind::Heading { level: 5 } => heading_band(focused_base, c, d)
                 .text_size(px(t.h5_size))
                 .font_weight(t.h5_weight.to_font_weight())
                 .text_color(c.text_h5)
@@ -2276,7 +2293,7 @@ impl Render for Block {
                     cx,
                 ))
                 .into_any_element(),
-            BlockKind::Heading { level: 6 } => focused_base
+            BlockKind::Heading { level: 6 } => heading_band(focused_base, c, d)
                 .text_size(px(t.h6_size))
                 .font_weight(t.h6_weight.to_font_weight())
                 .text_color(c.text_h6)
