@@ -462,6 +462,15 @@ impl Block {
         }
 
         let cursor = self.cursor_offset();
+        // At the end nothing here changes, and a no-op capture would be dropped
+        // before the new block exists; let the editor capture the insert instead.
+        if cursor == self.visible_len() {
+            cx.emit(BlockEvent::RequestNewline {
+                trailing: InlineTextTree::plain(String::new()),
+                source_already_mutated: false,
+            });
+            return;
+        }
         let (leading, trailing) = self.split_title(cursor);
         self.prepare_undo_capture(UndoCaptureKind::NonCoalescible, cx);
         self.record.set_title(leading);

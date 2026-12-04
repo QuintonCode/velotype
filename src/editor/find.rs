@@ -22,42 +22,41 @@ pub(super) struct FindBar {
 }
 
 impl Editor {
-    /// Opens (or refocuses) the find bar.
+    /// Toggles the find bar.
     pub(crate) fn on_find_in_document(
         &mut self,
         _: &FindInDocument,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.find_bar.is_none() {
-            let origin = self
-                .active_entity_id
-                .and_then(|id| {
-                    let index = self.document.visible_index_for_entity_id(id)?;
-                    let block = self.focusable_entity_by_id(id)?;
-                    Some((index, block.read(cx).selected_range.start))
-                })
-                .unwrap_or((0, 0));
-            let placeholder = cx
-                .global::<crate::i18n::I18nManager>()
-                .strings()
-                .preferences_shortcut_find
-                .clone();
-            let input = cx.new(|cx| SingleLineInput::new("", placeholder, cx));
-            let changed = cx.subscribe(&input, |this, _, _: &InputChanged, cx| {
-                this.find_step(None, cx)
-            });
-            self.clear_cross_block_selection(cx);
-            self.find_bar = Some(FindBar {
-                input,
-                current: None,
-                origin,
-                _changed: changed,
-            });
+        if self.close_find_bar(cx) {
+            return;
         }
-        if let Some(bar) = &self.find_bar {
-            bar.input.focus_handle(cx).focus(window, cx);
-        }
+        let origin = self
+            .active_entity_id
+            .and_then(|id| {
+                let index = self.document.visible_index_for_entity_id(id)?;
+                let block = self.focusable_entity_by_id(id)?;
+                Some((index, block.read(cx).selected_range.start))
+            })
+            .unwrap_or((0, 0));
+        let placeholder = cx
+            .global::<crate::i18n::I18nManager>()
+            .strings()
+            .preferences_shortcut_find
+            .clone();
+        let input = cx.new(|cx| SingleLineInput::new("", placeholder, cx));
+        let changed = cx.subscribe(&input, |this, _, _: &InputChanged, cx| {
+            this.find_step(None, cx)
+        });
+        self.clear_cross_block_selection(cx);
+        self.find_bar = Some(FindBar {
+            input: input.clone(),
+            current: None,
+            origin,
+            _changed: changed,
+        });
+        input.focus_handle(cx).focus(window, cx);
         cx.notify();
     }
 

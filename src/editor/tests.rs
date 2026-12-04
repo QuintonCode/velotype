@@ -3657,6 +3657,13 @@ async fn ctrl_f_finds_steps_wraps_and_escape_keeps_selection(cx: &mut TestAppCon
         assert!(block.editor_selection_range.is_none());
         assert_eq!(editor.pending_focus, None, "focus applied to the matched block");
     });
+
+    cx.simulate_keystrokes("ctrl-f");
+    redraw(cx);
+    editor.read_with(cx, |editor, _cx| assert!(editor.find_bar.is_some(), "Ctrl+F opens"));
+    cx.simulate_keystrokes("ctrl-f");
+    redraw(cx);
+    editor.read_with(cx, |editor, _cx| assert!(editor.find_bar.is_none(), "Ctrl+F closes"));
 }
 
 #[gpui::test]
@@ -3693,4 +3700,40 @@ async fn enter_at_start_of_list_item_keeps_sublist_with_its_text(cx: &mut TestAp
         assert_eq!(sub.children[0].read(cx).display_text(), "Deep");
         assert_eq!(roots[2].read(cx).list_ordinal, Some(3));
     });
+}
+
+#[gpui::test]
+async fn ctrl_z_undoes_enter(cx: &mut TestAppContext) {
+    let mut failures = Vec::new();
+    for (markdown, block_index, offset) in [
+        ("alpha", 0usize, 5usize),
+        ("alpha", 0, 2),
+        ("- one\n- two", 0, 3),
+        ("1. One\n   1. Sub\n2. Two", 0, 0),
+        ("1. One\n   1. Sub\n2. Two", 0, 3),
+    ] {
+        init_editor_test_app(cx);
+        let (editor, vcx) = cx.add_window_view({
+            let markdown = markdown.to_string();
+            move |_window, cx| Editor::from_markdown(cx, markdown.to_string(), None)
+        });
+        editor.update(vcx, |editor, cx| {
+            let block = editor.document.visible_blocks()[block_index].entity.clone();
+            editor.focus_block(block.entity_id());
+            block.update(cx, |block, block_cx| block.move_to(offset, block_cx));
+        });
+        redraw(vcx);
+        let before = editor.read_with(vcx, |editor, cx| editor.current_document_source(cx));
+        vcx.simulate_keystrokes("enter");
+        redraw(vcx);
+        let after_enter = editor.read_with(vcx, |editor, cx| editor.current_document_source(cx));
+        assert_ne!(after_enter, before, "{markdown:?} @{offset}: Enter changed nothing");
+        vcx.simulate_keystrokes("ctrl-z");
+        redraw(vcx);
+        let after_undo = editor.read_with(vcx, |editor, cx| editor.current_document_source(cx));
+        if after_undo != before {
+            failures.push(format!("{markdown:?} @{offset}: {after_undo:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "Ctrl+Z after Enter failed: {failures:#?}");
 }
