@@ -2437,9 +2437,11 @@ impl Editor {
                     return;
                 }
                 let target_x = preferred_x.map(px);
-                let offset = target
-                    .read(cx)
-                    .entry_offset_for_vertical_focus(true, target_x);
+                // No column to keep (Left at a block start) means land at the very end.
+                let offset = match target_x {
+                    Some(_) => target.read(cx).entry_offset_for_vertical_focus(true, target_x),
+                    None => target.read(cx).visible_len(),
+                };
                 self.focus_block(target.entity_id());
                 target.update(cx, move |target, cx| {
                     target.move_to_with_preferred_x(offset, target_x, cx);

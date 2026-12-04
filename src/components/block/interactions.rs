@@ -788,6 +788,11 @@ impl Block {
                     cx.emit(BlockEvent::RequestTableCellMoveHorizontal { delta: -1 });
                     return;
                 }
+                // At the start of a block, continue at the end of the previous one.
+                if previous == self.cursor_offset() {
+                    cx.emit(BlockEvent::RequestFocusPrev { preferred_x: None });
+                    return;
+                }
                 self.move_to(previous, cx);
             }
         } else {
@@ -815,6 +820,11 @@ impl Block {
                 // than stalling at the edge (same path as Tab).
                 if next == self.selected_range.end && self.is_table_cell() {
                     cx.emit(BlockEvent::RequestTableCellMoveHorizontal { delta: 1 });
+                    return;
+                }
+                // At the end of a block, continue at the start of the next one.
+                if next == self.selected_range.end {
+                    cx.emit(BlockEvent::RequestFocusNext { preferred_x: None });
                     return;
                 }
                 self.move_to(next, cx);

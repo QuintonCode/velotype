@@ -2942,6 +2942,38 @@ async fn ctrl_l_selects_only_focused_block_text_in_rendered_mode(cx: &mut TestAp
 }
 
 #[gpui::test]
+async fn left_and_right_cross_list_item_edges(cx: &mut TestAppContext) {
+    init_editor_test_app(cx);
+    let (editor, cx) = cx.add_window_view(|_window, cx| {
+        Editor::from_markdown(cx, "- alpha
+- beta".to_string(), None)
+    });
+    let ids = editor.update(cx, |editor, cx| {
+        let blocks = editor.document.flatten_visible_blocks();
+        let first = blocks.iter().find(|b| b.entity.read(cx).display_text() == "alpha").unwrap().entity.clone();
+        let second = blocks.iter().find(|b| b.entity.read(cx).display_text() == "beta").unwrap().entity.clone();
+        editor.focus_block(second.entity_id());
+        second.update(cx, |block, _cx| block.selected_range = 0..0);
+        (first, second)
+    });
+    redraw(cx);
+
+    cx.simulate_keystrokes("left");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert_eq!(editor.active_entity_id, Some(ids.0.entity_id()));
+        assert_eq!(ids.0.read(cx).selected_range, 5..5);
+    });
+
+    cx.simulate_keystrokes("right");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert_eq!(editor.active_entity_id, Some(ids.1.entity_id()));
+        assert_eq!(ids.1.read(cx).selected_range, 0..0);
+    });
+}
+
+#[gpui::test]
 async fn ctrl_a_selects_all_rendered_blocks(cx: &mut TestAppContext) {
     init_editor_test_app(cx);
     let markdown =
