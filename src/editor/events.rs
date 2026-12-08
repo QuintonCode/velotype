@@ -1843,6 +1843,10 @@ impl Editor {
             }
             return;
         }
+        if let BlockEvent::RequestSelectVertical { delta } = event {
+            self.extend_selection_vertically(&block, *delta, cx);
+            return;
+        }
         if matches!(event, BlockEvent::RequestRenderedSelectBlock) {
             if self.view_mode == super::ViewMode::Rendered {
                 self.select_focused_block_text_for_rendered_select_all(block, cx);
@@ -2588,7 +2592,9 @@ impl Editor {
                 }
                 cx.notify();
             }
-            BlockEvent::RequestRenderedSelectAll | BlockEvent::RequestRenderedSelectBlock => {}
+            BlockEvent::RequestRenderedSelectAll
+            | BlockEvent::RequestRenderedSelectBlock
+            | BlockEvent::RequestSelectVertical { .. } => {}
             BlockEvent::PrepareUndo { .. } => {}
         }
     }

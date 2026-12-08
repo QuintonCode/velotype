@@ -2974,6 +2974,51 @@ async fn left_and_right_cross_list_item_edges(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+async fn shift_up_down_extend_selection_across_blocks(cx: &mut TestAppContext) {
+    init_editor_test_app(cx);
+    let (editor, cx) = cx.add_window_view(|_window, cx| {
+        Editor::from_markdown(cx, "alpha
+
+beta".to_string(), None)
+    });
+    let (first, second) = editor.update(cx, |editor, cx| {
+        let blocks = editor.document.visible_blocks().to_vec();
+        let (first, second) = (blocks[0].entity.clone(), blocks[1].entity.clone());
+        editor.focus_block(first.entity_id());
+        first.update(cx, |block, _cx| block.selected_range = 2..2);
+        (first, second)
+    });
+    redraw(cx);
+
+    // Down into the next paragraph: rest of "alpha" plus the start of "beta".
+    cx.simulate_keystrokes("shift-down");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        let selection = editor.cross_block_selection.expect("cross-block selection");
+        assert_eq!(selection.focus.entity_id, second.entity_id());
+        assert_eq!(first.read(cx).editor_selection_range, Some(2..5));
+    });
+
+    // Down again on the last row runs to the document end.
+    cx.simulate_keystrokes("shift-down");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        let selection = editor.cross_block_selection.expect("cross-block selection");
+        assert_eq!(selection.focus.offset, 4);
+        assert_eq!(second.read(cx).editor_selection_range, Some(0..4));
+    });
+
+    // Back up twice returns to one block, then runs to the document start.
+    cx.simulate_keystrokes("shift-up shift-up");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert!(editor.cross_block_selection.is_none());
+        assert_eq!(first.read(cx).selected_range, 0..2);
+        assert!(first.read(cx).selection_reversed);
+    });
+}
+
+#[gpui::test]
 async fn ctrl_a_selects_all_rendered_blocks(cx: &mut TestAppContext) {
     init_editor_test_app(cx);
     let markdown =

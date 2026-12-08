@@ -2067,25 +2067,56 @@ impl Block {
         preferred_x: Pixels,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(lines) = self.last_layout.as_ref() else {
+        let Some(flat_offset) =
+            self.vertical_target_offset(self.cursor_offset(), direction, preferred_x)
+        else {
             return false;
         };
+        self.move_to_with_preferred_x(flat_offset, Some(preferred_x), cx);
+        true
+    }
+
+    /// Offset one visual row up (direction < 0) or down from `offset`, keeping
+    /// that offset's x; None on the first/last row or before layout.
+    pub(crate) fn vertical_selection_target(&self, offset: usize, direction: i32) -> Option<usize> {
+        let x = self.x_for_offset(offset)?;
+        self.vertical_target_offset(offset, direction, x)
+    }
+
+    /// Laid-out x position of a visible-text offset.
+    pub(crate) fn x_for_offset(&self, offset: usize) -> Option<Pixels> {
+        let lines = self.last_layout.as_ref()?;
+        let ranges = super::element::hard_line_ranges(self.display_text());
+        let (line_idx, offset_in_line) = super::element::line_index_for_offset(&ranges, offset);
+        super::element::position_for_offset(
+            lines.get(line_idx)?,
+            offset_in_line,
+            self.last_line_height,
+            true,
+        )
+        .map(|position| position.x)
+    }
+
+    /// Offset on the visual row above/below `offset` closest to `preferred_x`.
+    fn vertical_target_offset(
+        &self,
+        offset: usize,
+        direction: i32,
+        preferred_x: Pixels,
+    ) -> Option<usize> {
+        let lines = self.last_layout.as_ref()?;
 
         let text = self.display_text();
         let ranges = super::element::hard_line_ranges(text);
         let (current_line_idx, offset_in_line) =
-            super::element::line_index_for_offset(&ranges, self.cursor_offset());
-        let Some(current_layout) = lines.get(current_line_idx) else {
-            return false;
-        };
-        let Some(current_position) = super::element::position_for_offset(
+            super::element::line_index_for_offset(&ranges, offset);
+        let current_layout = lines.get(current_line_idx)?;
+        let current_position = super::element::position_for_offset(
             current_layout,
             offset_in_line,
             self.last_line_height,
             true,
-        ) else {
-            return false;
-        };
+        )?;
 
         let current_y =
             super::element::wrapped_line_top(lines, self.last_line_height, current_line_idx)
@@ -2096,21 +2127,18 @@ impl Block {
             current_y + self.last_line_height + self.last_line_height / 2.0
         };
         if target_y < px(0.0) {
-            return false;
+            return None;
         }
 
         let total_height = lines.iter().fold(px(0.0), |height, line| {
             height + super::element::wrapped_line_height(line, self.last_line_height)
         });
         if target_y >= total_height {
-            return false;
+            return None;
         }
 
-        let Some((target_line_idx, target_y_in_line)) =
-            super::element::wrapped_line_for_y(lines, self.last_line_height, target_y)
-        else {
-            return false;
-        };
+        let (target_line_idx, target_y_in_line) =
+            super::element::wrapped_line_for_y(lines, self.last_line_height, target_y)?;
         let target_layout = &lines[target_line_idx];
         let target_point = point(preferred_x, target_y_in_line);
         let target_offset_in_line =
@@ -2118,9 +2146,7 @@ impl Block {
                 Ok(idx) | Err(idx) => idx,
             };
 
-        let flat_offset = ranges[target_line_idx].start + target_offset_in_line;
-        self.move_to_with_preferred_x(flat_offset, Some(preferred_x), cx);
-        true
+        Some(ranges[target_line_idx].start + target_offset_in_line)
     }
 
     /// Compute the character offset where the cursor should land when focus

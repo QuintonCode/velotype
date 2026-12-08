@@ -291,6 +291,8 @@ pub struct I18nStrings {
     pub preferences_shortcut_select_left: String,
     /// Command label for extending selection right.
     pub preferences_shortcut_select_right: String,
+    pub preferences_shortcut_select_up: String,
+    pub preferences_shortcut_select_down: String,
     /// Command label for extending selection to the previous word.
     pub preferences_shortcut_word_select_left: String,
     /// Command label for extending selection to the next word.
@@ -702,6 +704,8 @@ struct I18nStringsDe {
     preferences_shortcut_select_left: Option<String>,
     /// Optional rightward selection command label.
     preferences_shortcut_select_right: Option<String>,
+    preferences_shortcut_select_up: Option<String>,
+    preferences_shortcut_select_down: Option<String>,
     /// Optional previous-word selection command label.
     preferences_shortcut_word_select_left: Option<String>,
     /// Optional next-word selection command label.
@@ -994,6 +998,8 @@ const I18N_STRING_KEYS: &[&str] = &[
     "preferences_shortcut_jump_to_bottom",
     "preferences_shortcut_select_left",
     "preferences_shortcut_select_right",
+    "preferences_shortcut_select_up",
+    "preferences_shortcut_select_down",
     "preferences_shortcut_word_select_left",
     "preferences_shortcut_word_select_right",
     "preferences_shortcut_select_home",
@@ -1448,6 +1454,12 @@ impl I18nStringsDe {
             preferences_shortcut_select_right: self
                 .preferences_shortcut_select_right
                 .unwrap_or(defaults.preferences_shortcut_select_right),
+            preferences_shortcut_select_up: self
+                .preferences_shortcut_select_up
+                .unwrap_or(defaults.preferences_shortcut_select_up),
+            preferences_shortcut_select_down: self
+                .preferences_shortcut_select_down
+                .unwrap_or(defaults.preferences_shortcut_select_down),
             preferences_shortcut_word_select_left: self
                 .preferences_shortcut_word_select_left
                 .unwrap_or(defaults.preferences_shortcut_word_select_left),
@@ -1789,6 +1801,8 @@ impl I18nStrings {
             preferences_shortcut_jump_to_bottom: "跳至末尾".into(),
             preferences_shortcut_select_left: "向左选择".into(),
             preferences_shortcut_select_right: "向右选择".into(),
+            preferences_shortcut_select_up: "向上选择".into(),
+            preferences_shortcut_select_down: "向下选择".into(),
             preferences_shortcut_word_select_left: "向左选择单词".into(),
             preferences_shortcut_word_select_right: "向右选择单词".into(),
             preferences_shortcut_select_home: "选择到行首".into(),
@@ -2061,6 +2075,8 @@ impl I18nStrings {
             preferences_shortcut_jump_to_bottom: "Jump to Bottom".into(),
             preferences_shortcut_select_left: "Select Left".into(),
             preferences_shortcut_select_right: "Select Right".into(),
+            preferences_shortcut_select_up: "Select Up".into(),
+            preferences_shortcut_select_down: "Select Down".into(),
             preferences_shortcut_word_select_left: "Word Select Left".into(),
             preferences_shortcut_word_select_right: "Word Select Right".into(),
             preferences_shortcut_select_home: "Select to Line Start".into(),

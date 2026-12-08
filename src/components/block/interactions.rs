@@ -17,7 +17,7 @@ use crate::components::{
     BlockDown, BlockUp, BoldSelection, CodeSelection, Copy, Cut, Delete, DeleteBack,
     DismissTransientUi, End, ExitCodeBlock, FocusNext, FocusPrev, Home, IndentBlock,
     ItalicSelection, MoveLeft, MoveRight, Newline, OutdentBlock, Paste, SelectAll, SelectBlock, SelectEnd,
-    SelectHome, SelectLeft, SelectRight, UnderlineSelection, WordDeleteBack, WordDeleteForward,
+    SelectHome, SelectDown, SelectLeft, SelectRight, SelectUp, UnderlineSelection, WordDeleteBack, WordDeleteForward,
     WordMoveLeft, WordMoveRight, WordSelectLeft, WordSelectRight,
 };
 
@@ -870,6 +870,21 @@ impl Block {
         } else {
             self.select_to(self.next_boundary(self.cursor_offset()), cx);
         }
+    }
+
+    /// Extends the selection one row up; the editor handles crossing blocks.
+    pub(crate) fn on_select_up(&mut self, _: &SelectUp, _window: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(BlockEvent::RequestSelectVertical { delta: -1 });
+    }
+
+    /// Extends the selection one row down; the editor handles crossing blocks.
+    pub(crate) fn on_select_down(
+        &mut self,
+        _: &SelectDown,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.emit(BlockEvent::RequestSelectVertical { delta: 1 });
     }
 
     /// Moves the caret to the preceding word start.

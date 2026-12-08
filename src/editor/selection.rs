@@ -283,6 +283,86 @@ impl Editor {
         cx.notify();
     }
 
+    /// Shift+Up/Down: moves the selection's moving end one row at the same
+    /// column, crossing into neighboring blocks (word-processor style).
+    pub(super) fn extend_selection_vertically(
+        &mut self,
+        source: &Entity<Block>,
+        delta: i32,
+        cx: &mut Context<Self>,
+    ) {
+        let endpoint = |entity_id, offset| CrossBlockSelectionEndpoint { entity_id, offset };
+        let (anchor, focus) = match self.cross_block_selection {
+            Some(selection) => (selection.anchor, selection.focus),
+            None => {
+                let block = source.read(cx);
+                let range = block.selected_range.clone();
+                let (a, f) = if block.selection_reversed {
+                    (range.end, range.start)
+                } else {
+                    (range.start, range.end)
+                };
+                (endpoint(source.entity_id(), a), endpoint(source.entity_id(), f))
+            }
+        };
+        let Some(focus_block) = self.document.block_entity_by_id(focus.entity_id) else {
+            return;
+        };
+        let focus_read = focus_block.read(cx);
+        let len = focus_read.visible_len();
+        let visible = self.document.visible_blocks().to_vec();
+        let neighbor = self
+            .document
+            .visible_index_for_entity_id(focus.entity_id)
+            .and_then(|index| index.checked_add_signed(delta as isize))
+            .and_then(|index| visible.get(index))
+            .map(|visible| visible.entity.clone());
+        let new_focus = if let Some(target) = focus_read.vertical_selection_target(focus.offset, delta) {
+            endpoint(focus.entity_id, target)
+        } else if let Some(neighbor) = neighbor {
+            // Same column on the neighboring block's nearest row.
+            let x = focus_read.x_for_offset(focus.offset);
+            let offset = neighbor.read(cx).entry_offset_for_vertical_focus(delta < 0, x);
+            endpoint(neighbor.entity_id(), offset)
+        } else {
+            // First/last row of the document: extend to its start/end.
+            endpoint(focus.entity_id, if delta > 0 { len } else { 0 })
+        };
+
+        if new_focus.entity_id == anchor.entity_id {
+            // Back inside one block: hand the selection back to that block.
+            self.clear_cross_block_selection(cx);
+            let Some(block) = self.document.block_entity_by_id(anchor.entity_id) else {
+                return;
+            };
+            block.update(cx, |block, cx| {
+                block.selected_range =
+                    anchor.offset.min(new_focus.offset)..anchor.offset.max(new_focus.offset);
+                block.selection_reversed = new_focus.offset < anchor.offset;
+                cx.notify();
+            });
+            if anchor.entity_id != source.entity_id() {
+                self.focus_block(anchor.entity_id);
+            }
+            cx.notify();
+            return;
+        }
+
+        for visible in self.document.visible_blocks().to_vec() {
+            visible.entity.update(cx, |block, cx| {
+                let cursor = block.cursor_offset();
+                if block.selected_range != (cursor..cursor) {
+                    block.selected_range = cursor..cursor;
+                    cx.notify();
+                }
+            });
+        }
+        self.cross_block_drag = None;
+        self.cross_block_selection = Some(CrossBlockSelection { anchor, focus: new_focus });
+        self.sync_cross_block_selection_visuals(cx);
+        cx.notify();
+    }
+
     /// Captures an editor-wide selection as a directional source-byte range.
     pub(super) fn cross_block_source_selection_snapshot(
         &self,

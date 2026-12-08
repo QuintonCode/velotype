@@ -857,6 +857,11 @@ pub enum BlockEvent {
     RequestRenderedSelectAll,
     /// Ctrl/Cmd+L was pressed in rendered editing: select the focused block.
     RequestRenderedSelectBlock,
+    /// Shift+Up/Down: extend the selection one row, crossing into neighbor blocks.
+    RequestSelectVertical {
+        /// -1 for up, 1 for down.
+        delta: i32,
+    },
     /// Tab pressed in list context; increase the current block's nesting when
     /// the previous visible block can adopt it.
     RequestIndent,

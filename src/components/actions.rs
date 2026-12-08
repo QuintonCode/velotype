@@ -35,6 +35,8 @@ actions!(
         JumpToBottom,
         SelectLeft,
         SelectRight,
+        SelectUp,
+        SelectDown,
         WordSelectLeft,
         WordSelectRight,
         SelectHome,
@@ -166,6 +168,10 @@ pub(crate) enum ShortcutCommand {
     SelectLeft,
     /// Extend the selection right.
     SelectRight,
+    /// Extend the selection one row up.
+    SelectUp,
+    /// Extend the selection one row down.
+    SelectDown,
     /// Extend the selection one word left.
     WordSelectLeft,
     /// Extend the selection one word right.
@@ -415,6 +421,20 @@ const SHORTCUT_DEFINITIONS: &[ShortcutDefinition] = &[
         id: "select_right",
         category: ShortcutCategory::Navigation,
         default_keys: &["shift-right"],
+        context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::SelectUp,
+        id: "select_up",
+        category: ShortcutCategory::Navigation,
+        default_keys: &["shift-up"],
+        context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::SelectDown,
+        id: "select_down",
+        category: ShortcutCategory::Navigation,
+        default_keys: &["shift-down"],
         context: BLOCK_CONTEXT,
     },
     ShortcutDefinition {
@@ -807,6 +827,8 @@ fn key_binding_for(
         ShortcutCommand::JumpToBottom => KeyBinding::new(key, JumpToBottom, context),
         ShortcutCommand::SelectLeft => KeyBinding::new(key, SelectLeft, context),
         ShortcutCommand::SelectRight => KeyBinding::new(key, SelectRight, context),
+        ShortcutCommand::SelectUp => KeyBinding::new(key, SelectUp, context),
+        ShortcutCommand::SelectDown => KeyBinding::new(key, SelectDown, context),
         ShortcutCommand::WordSelectLeft => KeyBinding::new(key, WordSelectLeft, context),
         ShortcutCommand::WordSelectRight => KeyBinding::new(key, WordSelectRight, context),
         ShortcutCommand::SelectHome => KeyBinding::new(key, SelectHome, context),
