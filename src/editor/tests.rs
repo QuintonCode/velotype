@@ -3829,3 +3829,119 @@ async fn ctrl_z_undoes_enter(cx: &mut TestAppContext) {
     }
     assert!(failures.is_empty(), "Ctrl+Z after Enter failed: {failures:#?}");
 }
+
+/// Opens `markdown`, focuses visible block `index` with the caret at `offset`.
+fn open_at<'a>(
+    cx: &'a mut TestAppContext,
+    markdown: &str,
+    index: usize,
+    offset: usize,
+) -> (gpui::Entity<Editor>, &'a mut gpui::VisualTestContext) {
+    init_editor_test_app(cx);
+    let markdown = markdown.to_string();
+    let (editor, cx) =
+        cx.add_window_view(move |_window, cx| Editor::from_markdown(cx, markdown.clone(), None));
+    editor.update(cx, |editor, cx| {
+        let block = editor.document.visible_blocks()[index].entity.clone();
+        editor.focus_block(block.entity_id());
+        block.update(cx, |block, block_cx| block.move_to(offset, block_cx));
+    });
+    redraw(cx);
+    (editor, cx)
+}
+
+#[gpui::test]
+async fn ctrl_backspace_deletes_quotes_with_their_word(cx: &mut TestAppContext) {
+    let (editor, cx) = open_at(cx, "say \"hello\"", 0, 11);
+    cx.simulate_keystrokes("ctrl-backspace");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| assert_eq!(editor.current_document_source(cx), "say "));
+}
+
+#[gpui::test]
+async fn home_end_stay_on_the_current_line(cx: &mut TestAppContext) {
+    let (editor, cx) = open_at(cx, "alpha  \nbeta", 0, 10);
+    let caret = |editor: &gpui::Entity<Editor>, cx: &mut gpui::VisualTestContext| {
+        editor.read_with(cx, |editor, cx| {
+            editor.document.visible_blocks()[0].entity.read(cx).selected_range.clone()
+        })
+    };
+    cx.simulate_keystrokes("home");
+    redraw(cx);
+    assert_eq!(caret(&editor, cx), 8..8, "Home goes to the start of the second line");
+    cx.simulate_keystrokes("shift-end");
+    redraw(cx);
+    assert_eq!(caret(&editor, cx), 8..12);
+    cx.simulate_keystrokes("up end");
+    redraw(cx);
+    assert_eq!(caret(&editor, cx), 7..7, "End stays on the first line");
+}
+
+#[gpui::test]
+async fn shift_enter_inserts_hard_line_break(cx: &mut TestAppContext) {
+    let (editor, cx) = open_at(cx, "alphabeta", 0, 5);
+    cx.simulate_keystrokes("shift-enter");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert_eq!(editor.document.visible_blocks().len(), 1);
+        assert_eq!(editor.current_document_source(cx), "alpha  \nbeta");
+    });
+}
+
+#[gpui::test]
+async fn ctrl_shift_keys_extend_selection_by_paragraph_and_document(cx: &mut TestAppContext) {
+    let (editor, cx) = open_at(cx, "one\n\ntwo\n\nthree", 0, 1);
+    let focus = |editor: &gpui::Entity<Editor>, cx: &mut gpui::VisualTestContext| {
+        editor.read_with(cx, |editor, cx| {
+            let selection = editor.cross_block_selection.expect("cross-block selection");
+            let index = editor.document.visible_index_for_entity_id(selection.focus.entity_id);
+            let _ = cx;
+            (index, selection.focus.offset)
+        })
+    };
+    cx.simulate_keystrokes("ctrl-shift-down");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert_eq!(editor.document.visible_blocks()[0].entity.read(cx).selected_range, 1..3);
+    });
+    cx.simulate_keystrokes("ctrl-shift-down");
+    redraw(cx);
+    assert_eq!(focus(&editor, cx), (Some(1), 3), "then the end of the next paragraph");
+    cx.simulate_keystrokes("ctrl-shift-end");
+    redraw(cx);
+    assert_eq!(focus(&editor, cx), (Some(2), 5));
+
+    cx.simulate_keystrokes("ctrl-home");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert!(editor.cross_block_selection.is_none());
+        let first = editor.document.visible_blocks()[0].entity.clone();
+        assert_eq!(editor.active_entity_id, Some(first.entity_id()));
+        assert_eq!(first.read(cx).selected_range, 0..0);
+    });
+}
+
+#[gpui::test]
+async fn ctrl_h_replaces_one_then_all(cx: &mut TestAppContext) {
+    let (editor, cx) = open_at(cx, "cat cat\n\ncat", 0, 0);
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("cat");
+    cx.simulate_keystrokes("ctrl-h");
+    redraw(cx);
+    cx.simulate_input("dog");
+    cx.simulate_keystrokes("enter");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert_eq!(editor.current_document_source(cx), "dog cat\n\ncat");
+    });
+    cx.simulate_keystrokes("ctrl-alt-enter");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert_eq!(editor.current_document_source(cx), "dog dog\n\ndog");
+    });
+    cx.simulate_keystrokes("f3");
+    redraw(cx);
+    cx.simulate_keystrokes("ctrl-h");
+    redraw(cx);
+    editor.read_with(cx, |editor, _cx| assert!(editor.find_bar.is_none(), "Ctrl+H closes"));
+}

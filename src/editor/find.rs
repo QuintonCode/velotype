@@ -5,7 +5,7 @@ use std::ops::Range;
 use gpui::*;
 
 use super::{Block, Editor};
-use crate::components::FindInDocument;
+use crate::components::{FindInDocument, FindNext, FindPrevious, FindReplace, UndoCaptureKind};
 use crate::components::single_line_input::{InputChanged, SingleLineInput};
 use crate::theme::Theme;
 
@@ -13,6 +13,8 @@ use crate::theme::Theme;
 pub(super) struct FindBar {
     /// Query field.
     pub(super) input: Entity<SingleLineInput>,
+    /// Replacement field, shown after Ctrl+H.
+    replace: Option<Entity<SingleLineInput>>,
     /// Current match as block id and display-text range.
     current: Option<(EntityId, Range<usize>)>,
     /// Visible index and offset where the search started; typing searches forward from here.
@@ -32,6 +34,11 @@ impl Editor {
         if self.close_find_bar(cx) {
             return;
         }
+        self.open_find_bar(window, cx);
+    }
+
+    /// Creates and focuses an empty find bar.
+    fn open_find_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let origin = self
             .active_entity_id
             .and_then(|id| {
@@ -52,12 +59,118 @@ impl Editor {
         self.clear_cross_block_selection(cx);
         self.find_bar = Some(FindBar {
             input: input.clone(),
+            replace: None,
             current: None,
             origin,
             _changed: changed,
         });
         input.focus_handle(cx).focus(window, cx);
         cx.notify();
+    }
+
+    /// F3: next match, opening the bar if it is closed.
+    pub(crate) fn on_find_next(&mut self, _: &FindNext, window: &mut Window, cx: &mut Context<Self>) {
+        if self.find_bar.is_none() {
+            self.open_find_bar(window, cx);
+        } else {
+            self.find_step(Some(true), cx);
+        }
+    }
+
+    /// Shift+F3: previous match, opening the bar if it is closed.
+    pub(crate) fn on_find_previous(
+        &mut self,
+        _: &FindPrevious,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.find_bar.is_none() {
+            self.open_find_bar(window, cx);
+        } else {
+            self.find_step(Some(false), cx);
+        }
+    }
+
+    /// Ctrl+H: opens find with a replace field; closes the bar if already shown.
+    pub(crate) fn on_find_replace(&mut self, _: &FindReplace, window: &mut Window, cx: &mut Context<Self>) {
+        if self.find_bar.as_ref().is_some_and(|bar| bar.replace.is_some()) {
+            self.close_find_bar(cx);
+            return;
+        }
+        if self.find_bar.is_none() {
+            self.open_find_bar(window, cx);
+        }
+        let placeholder = cx
+            .global::<crate::i18n::I18nManager>()
+            .strings()
+            .preferences_shortcut_find_replace
+            .clone();
+        let replace = cx.new(|cx| SingleLineInput::new("", placeholder, cx));
+        if let Some(bar) = self.find_bar.as_mut() {
+            bar.replace = Some(replace.clone());
+        }
+        // Start in the find field when it is empty, else straight in replace.
+        let query_empty = self
+            .find_bar
+            .as_ref()
+            .is_some_and(|bar| bar.input.read(cx).value().is_empty());
+        if !query_empty {
+            replace.focus_handle(cx).focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Replaces the current match (or finds one first), then moves to the next.
+    fn find_replace_current(&mut self, cx: &mut Context<Self>) {
+        let Some(bar) = &self.find_bar else {
+            return;
+        };
+        let Some(replace) = &bar.replace else {
+            return;
+        };
+        let text = replace.read(cx).value().to_string();
+        let Some((id, range)) = bar.current.clone() else {
+            self.find_step(None, cx);
+            return;
+        };
+        let Some(block) = self.focusable_entity_by_id(id) else {
+            return;
+        };
+        let index = self.document.visible_index_for_entity_id(id).unwrap_or(0);
+        Self::replace_block_range(&block, range.clone(), &text, cx);
+        if let Some(bar) = self.find_bar.as_mut() {
+            bar.current = None;
+            bar.origin = (index, range.start + text.len());
+        }
+        self.find_step(None, cx);
+    }
+
+    /// Replaces every match; each block is one undo step.
+    fn find_replace_all(&mut self, cx: &mut Context<Self>) {
+        let Some(bar) = &self.find_bar else {
+            return;
+        };
+        let Some(replace) = &bar.replace else {
+            return;
+        };
+        let text = replace.read(cx).value().to_string();
+        let query = bar.input.read(cx).value().to_string();
+        let matches = self.find_matches(&query, cx);
+        self.set_find_match(None, cx);
+        // Back to front so earlier ranges in the same block stay valid.
+        for (_, block, range) in matches.into_iter().rev() {
+            Self::replace_block_range(&block, range, &text, cx);
+        }
+        cx.notify();
+    }
+
+    /// Swaps a display-text range in one block for `text` as an undoable edit.
+    fn replace_block_range(block: &Entity<Block>, range: Range<usize>, text: &str, cx: &mut Context<Self>) {
+        block.update(cx, |block, cx| {
+            block.editor_selection_range = None;
+            block.prepare_undo_capture(UndoCaptureKind::NonCoalescible, cx);
+            block.replace_text_in_visible_range(range, text, None, false, cx);
+        });
     }
 
     /// Every case-insensitive match as (visible index, block, display-text range).
@@ -174,10 +287,19 @@ impl Editor {
         bar.current.as_ref().map(|(id, _)| *id)
     }
 
-    /// Enter / Shift+Enter step through matches; Escape closes.
-    fn on_find_key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    /// Enter / Shift+Enter step through matches; in the replace field Enter
+    /// replaces and Ctrl+Alt+Enter replaces all. Escape closes.
+    fn on_find_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let in_replace = self
+            .find_bar
+            .as_ref()
+            .and_then(|bar| bar.replace.as_ref())
+            .is_some_and(|replace| replace.focus_handle(cx).is_focused(window));
+        let modifiers = event.keystroke.modifiers;
         match event.keystroke.key.as_str() {
-            "enter" => self.find_step(Some(!event.keystroke.modifiers.shift), cx),
+            "enter" if in_replace && modifiers.control && modifiers.alt => self.find_replace_all(cx),
+            "enter" if in_replace => self.find_replace_current(cx),
+            "enter" => self.find_step(Some(!modifiers.shift), cx),
             "escape" => {
                 self.close_find_bar(cx);
             }
@@ -212,8 +334,8 @@ impl Editor {
                 .w(px(320.0))
                 .p(px(6.0))
                 .flex()
-                .items_center()
-                .gap(px(8.0))
+                .flex_col()
+                .gap(px(6.0))
                 .bg(c.dialog_surface)
                 .border(px(1.0))
                 .border_color(c.dialog_border)
@@ -221,15 +343,39 @@ impl Editor {
                 .shadow_md()
                 .occlude()
                 .capture_key_down(cx.listener(Self::on_find_key_down))
-                .child(div().flex_1().min_w(px(0.0)).child(bar.input.clone()))
                 .child(
                     div()
-                        .flex_shrink_0()
-                        .min_w(px(36.0))
-                        .text_size(px(12.0))
-                        .text_color(c.dialog_muted)
-                        .child(label),
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(div().flex_1().min_w(px(0.0)).child(bar.input.clone()))
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .min_w(px(36.0))
+                                .text_size(px(12.0))
+                                .text_color(c.dialog_muted)
+                                .child(label),
+                        ),
                 )
+                .children(bar.replace.clone().map(|replace| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(div().flex_1().min_w(px(0.0)).child(replace))
+                        .child(
+                            div()
+                                .id("find-replace-all")
+                                .flex_shrink_0()
+                                .min_w(px(36.0))
+                                .text_size(px(12.0))
+                                .text_color(c.dialog_muted)
+                                .cursor_pointer()
+                                .child("All")
+                                .on_click(cx.listener(|this, _, _, cx| this.find_replace_all(cx))),
+                        )
+                }))
                 .into_any_element(),
         )
     }

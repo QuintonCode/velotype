@@ -783,6 +783,19 @@ pub enum PastedImageSource {
 ///
 /// The Editor subscribes to these events on every block via
 /// `cx.subscribe(&block, Self::on_block_event)`.
+/// Keyboard selection steps; negative counts move up, positive down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SelectionMotion {
+    /// One visual row (Shift+Up/Down).
+    Row(i32),
+    /// To the paragraph edge, then the next one (Ctrl+Shift+Up/Down).
+    Paragraph(i32),
+    /// About one viewport of rows (Shift+PageUp/PageDown).
+    Page(i32),
+    /// Document start (-1) or end (1) (Ctrl+Shift+Home/End).
+    Document(i32),
+}
+
 #[derive(Debug, Clone)]
 pub enum BlockEvent {
     /// Capture the current document state before an upcoming mutation.
@@ -857,10 +870,10 @@ pub enum BlockEvent {
     RequestRenderedSelectAll,
     /// Ctrl/Cmd+L was pressed in rendered editing: select the focused block.
     RequestRenderedSelectBlock,
-    /// Shift+Up/Down: extend the selection one row, crossing into neighbor blocks.
-    RequestSelectVertical {
-        /// -1 for up, 1 for down.
-        delta: i32,
+    /// Keyboard selection extension that may cross blocks (Shift+Up/Down etc.).
+    RequestExtendSelection {
+        /// How far the selection's moving end goes.
+        motion: SelectionMotion,
     },
     /// Tab pressed in list context; increase the current block's nesting when
     /// the previous visible block can adopt it.

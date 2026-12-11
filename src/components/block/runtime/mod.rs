@@ -2097,6 +2097,32 @@ impl Block {
         .map(|position| position.x)
     }
 
+    /// Start (`end == false`) or end of the visual row holding `offset`.
+    /// Falls back to the whole block's start/end before layout.
+    pub(crate) fn visual_row_edge(&self, offset: usize, end: bool) -> usize {
+        let fallback = if end { self.visible_len() } else { 0 };
+        let Some(lines) = self.last_layout.as_ref() else {
+            return fallback;
+        };
+        let ranges = super::element::hard_line_ranges(self.display_text());
+        let (line_idx, offset_in_line) = super::element::line_index_for_offset(&ranges, offset);
+        let Some(line) = lines.get(line_idx) else {
+            return fallback;
+        };
+        let (row_start, row_end, last_row) =
+            super::element::wrapped_row_bounds(line, offset_in_line);
+        let base = ranges[line_idx].start;
+        if !end {
+            base + row_start
+        } else if last_row {
+            base + row_end
+        } else {
+            // shortcut: carets have no wrap affinity, so a wrapped row's end
+            // stops before its trailing space; add affinity if that bothers.
+            self.previous_boundary(base + row_end)
+        }
+    }
+
     /// Offset on the visual row above/below `offset` closest to `preferred_x`.
     fn vertical_target_offset(
         &self,
@@ -2361,23 +2387,23 @@ impl Block {
             .unwrap_or(text.len())
     }
 
-    /// UTF-8 offset of the preceding Unicode word start, or zero.
+    /// UTF-8 offset of the preceding word start, or zero.
     pub fn previous_word_start(&self, offset: usize) -> usize {
         let text = self.display_text();
         let offset = offset.min(text.len());
-        text.unicode_word_indices()
-            .map(|(start, _)| start)
+        word_ranges(text)
+            .map(|range| range.start)
             .take_while(|start| *start < offset)
             .last()
             .unwrap_or(0)
     }
 
-    /// UTF-8 offset of the next Unicode word start, or the display text length.
+    /// UTF-8 offset of the next word start, or the display text length.
     pub fn next_word_start(&self, offset: usize) -> usize {
         let text = self.display_text();
         let offset = offset.min(text.len());
-        text.unicode_word_indices()
-            .map(|(start, _)| start)
+        word_ranges(text)
+            .map(|range| range.start)
             .find(|start| *start > offset)
             .unwrap_or(text.len())
     }
@@ -2473,3 +2499,40 @@ impl Block {
 
 #[cfg(test)]
 mod tests;
+
+/// Quote marks that belong to the word they touch (user preference:
+/// `"hello"` is one word for Ctrl+arrows, Ctrl+Backspace and double-click).
+fn is_word_quote(ch: char) -> bool {
+    matches!(ch, '"' | '\'' | '\u{201C}' | '\u{201D}' | '\u{2018}' | '\u{2019}')
+}
+
+/// Unicode words, each widened over quote marks directly touching it.
+pub(crate) fn word_ranges(text: &str) -> impl Iterator<Item = Range<usize>> + '_ {
+    text.unicode_word_indices().map(move |(start, word)| {
+        let leading: usize = text[..start]
+            .chars()
+            .rev()
+            .take_while(|ch| is_word_quote(*ch))
+            .map(char::len_utf8)
+            .sum();
+        let end = start + word.len();
+        let trailing: usize = text[end..]
+            .chars()
+            .take_while(|ch| is_word_quote(*ch))
+            .map(char::len_utf8)
+            .sum();
+        start - leading..end + trailing
+    })
+}
+
+#[cfg(test)]
+mod word_range_tests {
+    use super::word_ranges;
+
+    #[test]
+    fn quotes_join_the_word_they_touch() {
+        let text = "say \u{201C}hello\u{201D} and \"bye\", ok";
+        let words: Vec<&str> = word_ranges(text).map(|r| &text[r]).collect();
+        assert_eq!(words, ["say", "\u{201C}hello\u{201D}", "and", "\"bye\"", "ok"]);
+    }
+}

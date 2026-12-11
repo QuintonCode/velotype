@@ -10,7 +10,7 @@ use super::{
     UndoSelectionSnapshot, ViewMode,
 };
 use crate::components::{
-    Block, BlockKind, Copy, Cut, Delete, DeleteBack, UndoCaptureKind,
+    Block, BlockKind, Copy, Cut, Delete, DeleteBack, SelectionMotion, UndoCaptureKind,
     serialize_table_markdown_lines,
 };
 
@@ -283,12 +283,12 @@ impl Editor {
         cx.notify();
     }
 
-    /// Shift+Up/Down: moves the selection's moving end one row at the same
-    /// column, crossing into neighboring blocks (word-processor style).
-    pub(super) fn extend_selection_vertically(
+    /// Keyboard selection growth (Shift+Up/Down, Ctrl+Shift+Up/Down/Home/End,
+    /// Shift+PageUp/PageDown), crossing blocks like a word processor.
+    pub(super) fn extend_selection(
         &mut self,
         source: &Entity<Block>,
-        delta: i32,
+        motion: SelectionMotion,
         cx: &mut Context<Self>,
     ) {
         let endpoint = |entity_id, offset| CrossBlockSelectionEndpoint { entity_id, offset };
@@ -305,30 +305,105 @@ impl Editor {
                 (endpoint(source.entity_id(), a), endpoint(source.entity_id(), f))
             }
         };
-        let Some(focus_block) = self.document.block_entity_by_id(focus.entity_id) else {
-            return;
-        };
-        let focus_read = focus_block.read(cx);
-        let len = focus_read.visible_len();
         let visible = self.document.visible_blocks().to_vec();
+        let neighbor = |entity_id, delta: i32| {
+            self.document
+                .visible_index_for_entity_id(entity_id)
+                .and_then(|index| index.checked_add_signed(delta as isize))
+                .and_then(|index| visible.get(index))
+                .map(|visible| visible.entity.clone())
+        };
+        let new_focus = match motion {
+            SelectionMotion::Row(delta) => {
+                let Some(next) = self.selection_row_step(focus, delta, cx) else {
+                    return;
+                };
+                next
+            }
+            SelectionMotion::Page(delta) => {
+                // shortcut: a page is the viewport height in ~20px rows; use real
+                // row heights if paging feels too far or too short.
+                let page = self.scroll_handle.bounds().size.height;
+                let rows = ((page / px(20.0)) as usize).max(1);
+                let mut next = focus;
+                for _ in 0..rows {
+                    match self.selection_row_step(next, delta.signum(), cx) {
+                        Some(step) if step != next => next = step,
+                        _ => break,
+                    }
+                }
+                self.scroll_viewport_by(if delta < 0 { page } else { -page }, cx);
+                next
+            }
+            SelectionMotion::Paragraph(delta) => {
+                let Some(block) = self.document.block_entity_by_id(focus.entity_id) else {
+                    return;
+                };
+                let len = block.read(cx).visible_len();
+                if delta > 0 && focus.offset < len {
+                    endpoint(focus.entity_id, len)
+                } else if delta < 0 && focus.offset > 0 {
+                    endpoint(focus.entity_id, 0)
+                } else if let Some(next) = neighbor(focus.entity_id, delta.signum()) {
+                    let offset = if delta > 0 { next.read(cx).visible_len() } else { 0 };
+                    endpoint(next.entity_id(), offset)
+                } else {
+                    focus
+                }
+            }
+            SelectionMotion::Document(delta) => {
+                let target = if delta < 0 { visible.first() } else { visible.last() };
+                let Some(target) = target else {
+                    return;
+                };
+                let offset = if delta < 0 { 0 } else { target.entity.read(cx).visible_len() };
+                endpoint(target.entity.entity_id(), offset)
+            }
+        };
+        self.apply_extended_selection(source, anchor, new_focus, cx);
+    }
+
+    /// One visual row up/down from `focus` at the same column, crossing into
+    /// the neighboring block; the document's first/last row runs to its edge.
+    fn selection_row_step(
+        &self,
+        focus: CrossBlockSelectionEndpoint,
+        delta: i32,
+        cx: &App,
+    ) -> Option<CrossBlockSelectionEndpoint> {
+        let endpoint = |entity_id, offset| CrossBlockSelectionEndpoint { entity_id, offset };
+        let focus_read = self.document.block_entity_by_id(focus.entity_id)?.read(cx);
+        if let Some(target) = focus_read.vertical_selection_target(focus.offset, delta) {
+            return Some(endpoint(focus.entity_id, target));
+        }
+        let visible = self.document.visible_blocks();
         let neighbor = self
             .document
             .visible_index_for_entity_id(focus.entity_id)
             .and_then(|index| index.checked_add_signed(delta as isize))
-            .and_then(|index| visible.get(index))
-            .map(|visible| visible.entity.clone());
-        let new_focus = if let Some(target) = focus_read.vertical_selection_target(focus.offset, delta) {
-            endpoint(focus.entity_id, target)
-        } else if let Some(neighbor) = neighbor {
-            // Same column on the neighboring block's nearest row.
-            let x = focus_read.x_for_offset(focus.offset);
-            let offset = neighbor.read(cx).entry_offset_for_vertical_focus(delta < 0, x);
-            endpoint(neighbor.entity_id(), offset)
-        } else {
-            // First/last row of the document: extend to its start/end.
-            endpoint(focus.entity_id, if delta > 0 { len } else { 0 })
-        };
+            .and_then(|index| visible.get(index));
+        Some(match neighbor {
+            Some(neighbor) => {
+                let x = focus_read.x_for_offset(focus.offset);
+                let offset = neighbor.entity.read(cx).entry_offset_for_vertical_focus(delta < 0, x);
+                endpoint(neighbor.entity.entity_id(), offset)
+            }
+            None => endpoint(
+                focus.entity_id,
+                if delta > 0 { focus_read.visible_len() } else { 0 },
+            ),
+        })
+    }
 
+    /// Stores a keyboard-extended selection: block-local when both ends share a
+    /// block, otherwise as an editor-wide cross-block selection.
+    fn apply_extended_selection(
+        &mut self,
+        source: &Entity<Block>,
+        anchor: CrossBlockSelectionEndpoint,
+        new_focus: CrossBlockSelectionEndpoint,
+        cx: &mut Context<Self>,
+    ) {
         if new_focus.entity_id == anchor.entity_id {
             // Back inside one block: hand the selection back to that block.
             self.clear_cross_block_selection(cx);

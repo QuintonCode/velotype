@@ -397,6 +397,20 @@ pub(super) fn position_for_offset(
     line.position_for_index(offset, line_height)
 }
 
+/// Start and end (within the hard line) of the soft-wrapped row holding
+/// `offset`, and whether that row is the hard line's last.
+pub(super) fn wrapped_row_bounds(line: &WrappedLine, offset: usize) -> (usize, usize, bool) {
+    let offsets = wrapped_row_offsets(line);
+    let rows = offsets.len().saturating_sub(1);
+    for row_idx in 0..rows {
+        let (start, end) = (offsets[row_idx], offsets[row_idx + 1]);
+        if offset < end || row_idx + 1 == rows {
+            return (start, end, row_idx + 1 == rows);
+        }
+    }
+    (0, line.len(), true)
+}
+
 /// Returns the cursor rectangle for a flat visible-text byte offset.
 pub(super) fn cursor_bounds_for_offset(
     lines: &[WrappedLine],

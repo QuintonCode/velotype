@@ -307,6 +307,16 @@ pub struct I18nStrings {
     pub preferences_shortcut_select_block: String,
     /// Command label for opening the find bar.
     pub preferences_shortcut_find: String,
+    pub preferences_shortcut_select_paragraph_up: String,
+    pub preferences_shortcut_select_paragraph_down: String,
+    pub preferences_shortcut_select_page_up: String,
+    pub preferences_shortcut_select_page_down: String,
+    pub preferences_shortcut_select_to_top: String,
+    pub preferences_shortcut_select_to_bottom: String,
+    pub preferences_shortcut_line_break: String,
+    pub preferences_shortcut_find_next: String,
+    pub preferences_shortcut_find_previous: String,
+    pub preferences_shortcut_find_replace: String,
     /// Command label for copying the selection.
     pub preferences_shortcut_copy: String,
     /// Command label for cutting the selection.
@@ -720,6 +730,16 @@ struct I18nStringsDe {
     preferences_shortcut_select_block: Option<String>,
     /// Optional find command label.
     preferences_shortcut_find: Option<String>,
+    preferences_shortcut_select_paragraph_up: Option<String>,
+    preferences_shortcut_select_paragraph_down: Option<String>,
+    preferences_shortcut_select_page_up: Option<String>,
+    preferences_shortcut_select_page_down: Option<String>,
+    preferences_shortcut_select_to_top: Option<String>,
+    preferences_shortcut_select_to_bottom: Option<String>,
+    preferences_shortcut_line_break: Option<String>,
+    preferences_shortcut_find_next: Option<String>,
+    preferences_shortcut_find_previous: Option<String>,
+    preferences_shortcut_find_replace: Option<String>,
     /// Optional copy command label.
     preferences_shortcut_copy: Option<String>,
     /// Optional cut command label.
@@ -1007,6 +1027,16 @@ const I18N_STRING_KEYS: &[&str] = &[
     "preferences_shortcut_select_all",
     "preferences_shortcut_select_block",
     "preferences_shortcut_find",
+    "preferences_shortcut_select_paragraph_up",
+    "preferences_shortcut_select_paragraph_down",
+    "preferences_shortcut_select_page_up",
+    "preferences_shortcut_select_page_down",
+    "preferences_shortcut_select_to_top",
+    "preferences_shortcut_select_to_bottom",
+    "preferences_shortcut_line_break",
+    "preferences_shortcut_find_next",
+    "preferences_shortcut_find_previous",
+    "preferences_shortcut_find_replace",
     "preferences_shortcut_copy",
     "preferences_shortcut_cut",
     "preferences_shortcut_paste",
@@ -1481,6 +1511,36 @@ impl I18nStringsDe {
             preferences_shortcut_find: self
                 .preferences_shortcut_find
                 .unwrap_or(defaults.preferences_shortcut_find),
+            preferences_shortcut_select_paragraph_up: self
+                .preferences_shortcut_select_paragraph_up
+                .unwrap_or(defaults.preferences_shortcut_select_paragraph_up),
+            preferences_shortcut_select_paragraph_down: self
+                .preferences_shortcut_select_paragraph_down
+                .unwrap_or(defaults.preferences_shortcut_select_paragraph_down),
+            preferences_shortcut_select_page_up: self
+                .preferences_shortcut_select_page_up
+                .unwrap_or(defaults.preferences_shortcut_select_page_up),
+            preferences_shortcut_select_page_down: self
+                .preferences_shortcut_select_page_down
+                .unwrap_or(defaults.preferences_shortcut_select_page_down),
+            preferences_shortcut_select_to_top: self
+                .preferences_shortcut_select_to_top
+                .unwrap_or(defaults.preferences_shortcut_select_to_top),
+            preferences_shortcut_select_to_bottom: self
+                .preferences_shortcut_select_to_bottom
+                .unwrap_or(defaults.preferences_shortcut_select_to_bottom),
+            preferences_shortcut_line_break: self
+                .preferences_shortcut_line_break
+                .unwrap_or(defaults.preferences_shortcut_line_break),
+            preferences_shortcut_find_next: self
+                .preferences_shortcut_find_next
+                .unwrap_or(defaults.preferences_shortcut_find_next),
+            preferences_shortcut_find_previous: self
+                .preferences_shortcut_find_previous
+                .unwrap_or(defaults.preferences_shortcut_find_previous),
+            preferences_shortcut_find_replace: self
+                .preferences_shortcut_find_replace
+                .unwrap_or(defaults.preferences_shortcut_find_replace),
             preferences_shortcut_copy: self
                 .preferences_shortcut_copy
                 .unwrap_or(defaults.preferences_shortcut_copy),
@@ -1810,6 +1870,16 @@ impl I18nStrings {
             preferences_shortcut_select_all: "全选".into(),
             preferences_shortcut_select_block: "选择当前段落".into(),
             preferences_shortcut_find: "查找".into(),
+            preferences_shortcut_select_paragraph_up: "向上选择段落".into(),
+            preferences_shortcut_select_paragraph_down: "向下选择段落".into(),
+            preferences_shortcut_select_page_up: "向上选择一页".into(),
+            preferences_shortcut_select_page_down: "向下选择一页".into(),
+            preferences_shortcut_select_to_top: "选择到开头".into(),
+            preferences_shortcut_select_to_bottom: "选择到末尾".into(),
+            preferences_shortcut_line_break: "换行".into(),
+            preferences_shortcut_find_next: "查找下一个".into(),
+            preferences_shortcut_find_previous: "查找上一个".into(),
+            preferences_shortcut_find_replace: "替换".into(),
             preferences_shortcut_copy: "复制".into(),
             preferences_shortcut_cut: "剪切".into(),
             preferences_shortcut_paste: "粘贴".into(),
@@ -2084,6 +2154,16 @@ impl I18nStrings {
             preferences_shortcut_select_all: "Select All".into(),
             preferences_shortcut_select_block: "Select Paragraph".into(),
             preferences_shortcut_find: "Find".into(),
+            preferences_shortcut_select_paragraph_up: "Select Paragraph Up".into(),
+            preferences_shortcut_select_paragraph_down: "Select Paragraph Down".into(),
+            preferences_shortcut_select_page_up: "Select Page Up".into(),
+            preferences_shortcut_select_page_down: "Select Page Down".into(),
+            preferences_shortcut_select_to_top: "Select to Top".into(),
+            preferences_shortcut_select_to_bottom: "Select to Bottom".into(),
+            preferences_shortcut_line_break: "Line Break".into(),
+            preferences_shortcut_find_next: "Find Next".into(),
+            preferences_shortcut_find_previous: "Find Previous".into(),
+            preferences_shortcut_find_replace: "Replace".into(),
             preferences_shortcut_copy: "Copy".into(),
             preferences_shortcut_cut: "Cut".into(),
             preferences_shortcut_paste: "Paste".into(),

@@ -44,6 +44,16 @@ actions!(
         SelectAll,
         SelectBlock,
         FindInDocument,
+        SelectParagraphUp,
+        SelectParagraphDown,
+        SelectPageUp,
+        SelectPageDown,
+        SelectToTop,
+        SelectToBottom,
+        LineBreak,
+        FindNext,
+        FindPrevious,
+        FindReplace,
         Copy,
         Cut,
         Paste,
@@ -186,6 +196,26 @@ pub(crate) enum ShortcutCommand {
     SelectBlock,
     /// Open the find bar.
     FindInDocument,
+    /// Extend the selection to the previous paragraph start.
+    SelectParagraphUp,
+    /// Extend the selection to the next paragraph end.
+    SelectParagraphDown,
+    /// Extend the selection one page up.
+    SelectPageUp,
+    /// Extend the selection one page down.
+    SelectPageDown,
+    /// Extend the selection to the document start.
+    SelectToTop,
+    /// Extend the selection to the document end.
+    SelectToBottom,
+    /// Insert a line break inside the block.
+    LineBreak,
+    /// Go to the next find match.
+    FindNext,
+    /// Go to the previous find match.
+    FindPrevious,
+    /// Open find and replace.
+    FindReplace,
     /// Copy the current selection.
     Copy,
     /// Cut the current selection.
@@ -487,6 +517,76 @@ const SHORTCUT_DEFINITIONS: &[ShortcutDefinition] = &[
         context: None,
     },
     ShortcutDefinition {
+        command: ShortcutCommand::SelectParagraphUp,
+        id: "select_paragraph_up",
+        category: ShortcutCategory::Navigation,
+        default_keys: &["ctrl-shift-up"],
+        context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::SelectParagraphDown,
+        id: "select_paragraph_down",
+        category: ShortcutCategory::Navigation,
+        default_keys: &["ctrl-shift-down"],
+        context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::SelectPageUp,
+        id: "select_page_up",
+        category: ShortcutCategory::Navigation,
+        default_keys: &["shift-pageup"],
+        context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::SelectPageDown,
+        id: "select_page_down",
+        category: ShortcutCategory::Navigation,
+        default_keys: &["shift-pagedown"],
+        context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::SelectToTop,
+        id: "select_to_top",
+        category: ShortcutCategory::Navigation,
+        default_keys: &["ctrl-shift-home"],
+        context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::SelectToBottom,
+        id: "select_to_bottom",
+        category: ShortcutCategory::Navigation,
+        default_keys: &["ctrl-shift-end"],
+        context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::LineBreak,
+        id: "line_break",
+        category: ShortcutCategory::Block,
+        default_keys: &["shift-enter"],
+        context: BLOCK_CONTEXT,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::FindNext,
+        id: "find_next",
+        category: ShortcutCategory::Edit,
+        default_keys: &["f3"],
+        context: None,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::FindPrevious,
+        id: "find_previous",
+        category: ShortcutCategory::Edit,
+        default_keys: &["shift-f3"],
+        context: None,
+    },
+    ShortcutDefinition {
+        command: ShortcutCommand::FindReplace,
+        id: "find_replace",
+        category: ShortcutCategory::Edit,
+        default_keys: &["ctrl-h"],
+        context: None,
+    },
+    ShortcutDefinition {
         command: ShortcutCommand::Copy,
         id: "copy",
         category: ShortcutCategory::Edit,
@@ -518,7 +618,7 @@ const SHORTCUT_DEFINITIONS: &[ShortcutDefinition] = &[
         command: ShortcutCommand::Redo,
         id: "redo",
         category: ShortcutCategory::Edit,
-        default_keys: &["cmd-shift-z", "ctrl-y"],
+        default_keys: &["cmd-shift-z", "ctrl-y", "ctrl-shift-z"],
         context: BLOCK_CONTEXT,
     },
     ShortcutDefinition {
@@ -836,6 +936,16 @@ fn key_binding_for(
         ShortcutCommand::SelectAll => KeyBinding::new(key, SelectAll, context),
         ShortcutCommand::SelectBlock => KeyBinding::new(key, SelectBlock, context),
         ShortcutCommand::FindInDocument => KeyBinding::new(key, FindInDocument, context),
+        ShortcutCommand::SelectParagraphUp => KeyBinding::new(key, SelectParagraphUp, context),
+        ShortcutCommand::SelectParagraphDown => KeyBinding::new(key, SelectParagraphDown, context),
+        ShortcutCommand::SelectPageUp => KeyBinding::new(key, SelectPageUp, context),
+        ShortcutCommand::SelectPageDown => KeyBinding::new(key, SelectPageDown, context),
+        ShortcutCommand::SelectToTop => KeyBinding::new(key, SelectToTop, context),
+        ShortcutCommand::SelectToBottom => KeyBinding::new(key, SelectToBottom, context),
+        ShortcutCommand::LineBreak => KeyBinding::new(key, LineBreak, context),
+        ShortcutCommand::FindNext => KeyBinding::new(key, FindNext, context),
+        ShortcutCommand::FindPrevious => KeyBinding::new(key, FindPrevious, context),
+        ShortcutCommand::FindReplace => KeyBinding::new(key, FindReplace, context),
         ShortcutCommand::Copy => KeyBinding::new(key, Copy, context),
         ShortcutCommand::Cut => KeyBinding::new(key, Cut, context),
         ShortcutCommand::Paste => KeyBinding::new(key, Paste, context),

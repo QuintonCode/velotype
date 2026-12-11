@@ -1259,6 +1259,7 @@ impl Editor {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.move_caret_to_document_edge(false, cx);
         self.set_vertical_scroll_offset(px(0.0), cx);
     }
 
@@ -1269,14 +1270,32 @@ impl Editor {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.move_caret_to_document_edge(true, cx);
         let max_offset_y = self.scroll_handle.max_offset().y.max(px(0.0));
         self.set_vertical_scroll_offset(-max_offset_y, cx);
+    }
+
+    /// Ctrl+Home/End also put the caret at the document start/end, as in
+    /// word processors (upstream only scrolled).
+    fn move_caret_to_document_edge(&mut self, end: bool, cx: &mut Context<Self>) {
+        let visible = self.document.visible_blocks();
+        let Some(target) = (if end { visible.last() } else { visible.first() })
+            .map(|visible| visible.entity.clone())
+        else {
+            return;
+        };
+        self.clear_cross_block_selection(cx);
+        self.focus_block(target.entity_id());
+        target.update(cx, |block, cx| {
+            let offset = if end { block.visible_len() } else { 0 };
+            block.move_to(offset, cx);
+        });
     }
 
     /// Scrolls the viewport vertically by `delta`. A positive `delta` moves
     /// toward the start of the document; a negative one moves toward the end.
     /// One page is the current viewport height, so the step tracks window size.
-    fn scroll_viewport_by(&mut self, delta: Pixels, cx: &mut Context<Self>) {
+    pub(super) fn scroll_viewport_by(&mut self, delta: Pixels, cx: &mut Context<Self>) {
         let target = self.scroll_handle.offset().y + delta;
         self.set_vertical_scroll_offset(target, cx);
     }
@@ -1843,8 +1862,8 @@ impl Editor {
             }
             return;
         }
-        if let BlockEvent::RequestSelectVertical { delta } = event {
-            self.extend_selection_vertically(&block, *delta, cx);
+        if let BlockEvent::RequestExtendSelection { motion } = event {
+            self.extend_selection(&block, *motion, cx);
             return;
         }
         if matches!(event, BlockEvent::RequestRenderedSelectBlock) {
@@ -2594,7 +2613,7 @@ impl Editor {
             }
             BlockEvent::RequestRenderedSelectAll
             | BlockEvent::RequestRenderedSelectBlock
-            | BlockEvent::RequestSelectVertical { .. } => {}
+            | BlockEvent::RequestExtendSelection { .. } => {}
             BlockEvent::PrepareUndo { .. } => {}
         }
     }

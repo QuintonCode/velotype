@@ -17,7 +17,8 @@ use crate::components::{
     BlockDown, BlockUp, BoldSelection, CodeSelection, Copy, Cut, Delete, DeleteBack,
     DismissTransientUi, End, ExitCodeBlock, FocusNext, FocusPrev, Home, IndentBlock,
     ItalicSelection, MoveLeft, MoveRight, Newline, OutdentBlock, Paste, SelectAll, SelectBlock, SelectEnd,
-    SelectHome, SelectDown, SelectLeft, SelectRight, SelectUp, UnderlineSelection, WordDeleteBack, WordDeleteForward,
+    SelectHome, SelectDown, SelectLeft, SelectParagraphDown, SelectParagraphUp, SelectPageDown, SelectPageUp,
+    SelectRight, SelectToBottom, SelectToTop, SelectUp, LineBreak, SelectionMotion, UnderlineSelection, WordDeleteBack, WordDeleteForward,
     WordMoveLeft, WordMoveRight, WordSelectLeft, WordSelectRight,
 };
 
@@ -836,12 +837,12 @@ impl Block {
 
     /// Moves the caret to the start of visible block text.
     pub(crate) fn on_home(&mut self, _: &Home, _window: &mut Window, cx: &mut Context<Self>) {
-        self.move_to(0, cx);
+        self.move_to(self.visual_row_edge(self.cursor_offset(), false), cx);
     }
 
     /// Moves the caret to the end of visible block text.
     pub(crate) fn on_end(&mut self, _: &End, _window: &mut Window, cx: &mut Context<Self>) {
-        self.move_to(self.visible_len(), cx);
+        self.move_to(self.visual_row_edge(self.cursor_offset(), true), cx);
     }
 
     /// Extends selection left through projection or grapheme boundaries.
@@ -872,19 +873,55 @@ impl Block {
         }
     }
 
-    /// Extends the selection one row up; the editor handles crossing blocks.
+    /// Extends the selection (Row(-1)); the editor handles crossing blocks.
     pub(crate) fn on_select_up(&mut self, _: &SelectUp, _window: &mut Window, cx: &mut Context<Self>) {
-        cx.emit(BlockEvent::RequestSelectVertical { delta: -1 });
+        cx.emit(BlockEvent::RequestExtendSelection { motion: SelectionMotion::Row(-1) });
     }
 
-    /// Extends the selection one row down; the editor handles crossing blocks.
-    pub(crate) fn on_select_down(
-        &mut self,
-        _: &SelectDown,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        cx.emit(BlockEvent::RequestSelectVertical { delta: 1 });
+    /// Extends the selection (Row(1)); the editor handles crossing blocks.
+    pub(crate) fn on_select_down(&mut self, _: &SelectDown, _window: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(BlockEvent::RequestExtendSelection { motion: SelectionMotion::Row(1) });
+    }
+
+    /// Extends the selection (Paragraph(-1)); the editor handles crossing blocks.
+    pub(crate) fn on_select_paragraph_up(&mut self, _: &SelectParagraphUp, _window: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(BlockEvent::RequestExtendSelection { motion: SelectionMotion::Paragraph(-1) });
+    }
+
+    /// Extends the selection (Paragraph(1)); the editor handles crossing blocks.
+    pub(crate) fn on_select_paragraph_down(&mut self, _: &SelectParagraphDown, _window: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(BlockEvent::RequestExtendSelection { motion: SelectionMotion::Paragraph(1) });
+    }
+
+    /// Extends the selection (Page(-1)); the editor handles crossing blocks.
+    pub(crate) fn on_select_page_up(&mut self, _: &SelectPageUp, _window: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(BlockEvent::RequestExtendSelection { motion: SelectionMotion::Page(-1) });
+    }
+
+    /// Extends the selection (Page(1)); the editor handles crossing blocks.
+    pub(crate) fn on_select_page_down(&mut self, _: &SelectPageDown, _window: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(BlockEvent::RequestExtendSelection { motion: SelectionMotion::Page(1) });
+    }
+
+    /// Extends the selection (Document(-1)); the editor handles crossing blocks.
+    pub(crate) fn on_select_to_top(&mut self, _: &SelectToTop, _window: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(BlockEvent::RequestExtendSelection { motion: SelectionMotion::Document(-1) });
+    }
+
+    /// Extends the selection (Document(1)); the editor handles crossing blocks.
+    pub(crate) fn on_select_to_bottom(&mut self, _: &SelectToBottom, _window: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(BlockEvent::RequestExtendSelection { motion: SelectionMotion::Document(1) });
+    }
+
+    /// Shift+Enter: a Markdown hard line break inside paragraphs and list items.
+    pub(crate) fn on_line_break(&mut self, _: &LineBreak, window: &mut Window, cx: &mut Context<Self>) {
+        let kind = self.kind();
+        if kind.is_code_block() {
+            self.replace_text_in_range(None, "\n", window, cx);
+        } else if kind == BlockKind::Paragraph || kind.is_list_item() {
+            // Two trailing spaces keep the break in other Markdown viewers too.
+            self.replace_text_in_range(None, "  \n", window, cx);
+        }
     }
 
     /// Moves the caret to the preceding word start.
@@ -988,7 +1025,7 @@ impl Block {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.select_to(0, cx);
+        self.select_to(self.visual_row_edge(self.cursor_offset(), false), cx);
     }
 
     /// Extends selection to the end of visible text.
@@ -998,7 +1035,7 @@ impl Block {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.select_to(self.visible_len(), cx);
+        self.select_to(self.visual_row_edge(self.cursor_offset(), true), cx);
     }
 
     /// Copies the selected visible text to the clipboard.
@@ -1516,17 +1553,28 @@ impl Block {
         let offset = self.index_for_mouse_position(event.position);
         let was_focused = self.focus_handle.is_focused(window);
 
-        // Double click to select a word
+        // Triple click selects the whole paragraph.
+        if event.button == MouseButton::Left && event.click_count >= 3 {
+            self.selected_range = 0..self.visible_len();
+            self.selection_reversed = false;
+            cx.notify();
+            return;
+        }
+
+        // Double click to select a word (with any quotes touching it)
         if event.button == MouseButton::Left && event.click_count == 2 {
             let text = self.display_text();
 
-            let range = text
-                .split_word_bound_indices()
-                .find(|(start, segment)| {
-                    let end = start + segment.len();
-                    *start <= offset && offset < end
-                })
-                .map(|(start, segment)| start..start + segment.len());
+            let range = super::runtime::word_ranges(text)
+                .find(|range| range.start <= offset && offset < range.end)
+                .or_else(|| {
+                    text.split_word_bound_indices()
+                        .find(|(start, segment)| {
+                            let end = start + segment.len();
+                            *start <= offset && offset < end
+                        })
+                        .map(|(start, segment)| start..start + segment.len())
+                });
 
             if let Some(range) = range {
                 self.selected_range = range;
