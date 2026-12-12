@@ -3945,3 +3945,31 @@ async fn ctrl_h_replaces_one_then_all(cx: &mut TestAppContext) {
     redraw(cx);
     editor.read_with(cx, |editor, _cx| assert!(editor.find_bar.is_none(), "Ctrl+H closes"));
 }
+
+#[gpui::test]
+async fn plain_arrow_ends_multi_paragraph_highlight(cx: &mut TestAppContext) {
+    let (editor, cx) = open_at(cx, "one\n\ntwo\n\nthree", 0, 1);
+    cx.simulate_keystrokes("ctrl-shift-down ctrl-shift-down");
+    redraw(cx);
+    editor.read_with(cx, |editor, _cx| assert!(editor.cross_block_selection.is_some()));
+
+    cx.simulate_keystrokes("down");
+    redraw(cx);
+    editor.read_with(cx, |editor, cx| {
+        assert!(editor.cross_block_selection.is_none());
+        let second = editor.document.visible_blocks()[1].entity.clone();
+        assert_eq!(editor.active_entity_id, Some(second.entity_id()));
+        assert_eq!(second.read(cx).selected_range, 3..3, "caret at the highlight's end");
+        assert!(second.read(cx).editor_selection_range.is_none());
+    });
+
+    // Shift+Down now starts a fresh highlight from the caret.
+    cx.simulate_keystrokes("shift-down");
+    redraw(cx);
+    editor.read_with(cx, |editor, _cx| {
+        let selection = editor.cross_block_selection.expect("new highlight");
+        let second = editor.document.visible_blocks()[1].entity.entity_id();
+        assert_eq!(selection.anchor.entity_id, second);
+        assert_eq!(selection.anchor.offset, 3);
+    });
+}

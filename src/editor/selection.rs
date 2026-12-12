@@ -438,6 +438,37 @@ impl Editor {
         cx.notify();
     }
 
+    /// Capture listener for a plain caret action: ends a multi-block highlight
+    /// Word-style (caret at its start for left/up, end for right/down) instead
+    /// of moving; otherwise lets the action through.
+    pub(super) fn collapse_on<A: Action>(
+        to_end: bool,
+    ) -> impl Fn(&mut Self, &A, &mut Window, &mut Context<Self>) + 'static {
+        move |this, _, _, cx| {
+            if this.collapse_cross_block_selection(to_end, cx) {
+                cx.stop_propagation();
+            } else {
+                cx.propagate();
+            }
+        }
+    }
+
+    /// Drops the editor-wide highlight, leaving the caret at its start or end.
+    pub(super) fn collapse_cross_block_selection(&mut self, to_end: bool, cx: &mut Context<Self>) -> bool {
+        let Some(selection) = self.normalized_cross_block_selection(cx) else {
+            return false;
+        };
+        let target = if to_end { selection.end } else { selection.start };
+        self.clear_cross_block_selection(cx);
+        let Some(block) = self.document.block_entity_by_id(target.entity_id) else {
+            return true;
+        };
+        self.focus_block(target.entity_id);
+        block.update(cx, |block, cx| block.move_to(target.offset, cx));
+        cx.notify();
+        true
+    }
+
     /// Captures an editor-wide selection as a directional source-byte range.
     pub(super) fn cross_block_source_selection_snapshot(
         &self,

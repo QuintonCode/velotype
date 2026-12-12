@@ -2140,6 +2140,18 @@ impl Render for Editor {
                     window.refresh();
                 }
             })
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::MoveLeft>(false)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::FocusPrev>(false)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::Home>(false)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::WordMoveLeft>(false)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::BlockUp>(false)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::PageUp>(false)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::MoveRight>(true)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::FocusNext>(true)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::End>(true)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::WordMoveRight>(true)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::BlockDown>(true)))
+            .capture_action(cx.listener(Self::collapse_on::<crate::components::PageDown>(true)))
             .capture_action(cx.listener(Self::on_copy_capture))
             .capture_action(cx.listener(Self::on_cut_capture))
             .capture_action(cx.listener(Self::on_delete_capture))
